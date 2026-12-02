@@ -42,9 +42,12 @@ function handleKeydown(event: Event | KeyboardEvent) {
 </script>
 
 <template>
-  <section id="question-panel" class="question-panel" aria-labelledby="question-title">
-    <div class="section-title">
-      <h2 id="question-title">需要你确认</h2>
+  <section id="question-panel" class="question-card" aria-labelledby="question-title">
+    <div class="question-head">
+      <div class="question-title-wrap">
+        <span class="question-dot" aria-hidden="true" />
+        <h2 id="question-title">需要你确认执行范围</h2>
+      </div>
       <el-tag type="warning" effect="light" size="small">等待回答</el-tag>
     </div>
 
@@ -79,51 +82,68 @@ function handleKeydown(event: Event | KeyboardEvent) {
           type="textarea"
           :rows="2"
           :maxlength="8000"
-          placeholder="说明你希望采用的范围或方案"
+          placeholder="说明你希望采用的范围或方案（Ctrl/⌘ + Enter 提交）"
           @keydown="handleKeydown"
         />
       </el-form-item>
 
-      <el-button
-        id="answer-submit"
-        type="primary"
-        :disabled="busy"
-        :loading="busy"
-        @click="handleSubmit"
-      >
-        确认并继续
-      </el-button>
+      <div class="question-actions">
+        <el-button
+          id="answer-submit"
+          type="primary"
+          :disabled="busy"
+          :loading="busy"
+          @click="handleSubmit"
+        >
+          确认并继续
+        </el-button>
+      </div>
     </el-form>
   </section>
 </template>
 
 <style scoped>
-.question-panel {
-  border: 1px solid #e2c58d;
-  border-left: 4px solid #d6a345;
-  background: #fffaf0;
-  padding: 20px;
-  margin: 0 0 28px;
-  border-radius: 6px;
+.question-card {
+  border: 1px solid #e2c792;
+  border-radius: 12px;
+  background: #fffcf5;
+  padding: 18px 20px;
+  box-shadow: 0 4px 18px rgba(145, 98, 22, 0.06);
 }
 
-.section-title {
+.question-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  margin-bottom: 15px;
+  margin-bottom: 12px;
 }
 
-.section-title h2 {
+.question-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.question-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c5821c;
+}
+
+.question-head h2 {
   margin: 0;
   font-size: 14px;
   font-weight: 650;
+  color: #5b3e11;
 }
 
 .question-text {
-  margin: 0 0 16px;
-  line-height: 1.8;
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--agentos-ink);
   white-space: pre-wrap;
 }
 
@@ -133,7 +153,7 @@ function handleKeydown(event: Event | KeyboardEvent) {
   align-items: stretch;
   gap: 8px;
   width: 100%;
-  margin-bottom: 15px;
+  margin-bottom: 14px;
 }
 
 .question-option {
@@ -141,8 +161,9 @@ function handleKeydown(event: Event | KeyboardEvent) {
   margin-right: 0 !important;
   padding: 10px 12px !important;
   background: #ffffff;
+  border-radius: 8px !important;
   white-space: normal;
-  line-height: 1.6;
+  line-height: 1.55;
 }
 
 :deep(.el-radio__label) {
@@ -151,16 +172,11 @@ function handleKeydown(event: Event | KeyboardEvent) {
   flex-wrap: wrap;
   gap: 8px;
   white-space: normal;
-  line-height: 1.6;
+  line-height: 1.55;
 }
 
-.recommended-tag {
-  margin-left: 2px;
-}
-
-@media (max-width: 620px) {
-  .question-panel {
-    padding: 16px;
-  }
+.question-actions {
+  display: flex;
+  justify-content: flex-end;
 }
 </style>

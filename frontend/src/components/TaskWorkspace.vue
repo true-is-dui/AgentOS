@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { VideoPause, VideoPlay } from "@element-plus/icons-vue";
+import { Promotion } from "@element-plus/icons-vue";
 import QuestionPanel from "@/components/QuestionPanel.vue";
 import type { TaskDetail } from "@/types/api";
 import {
   ROLE_NAMES,
   STATUS_DESCRIPTIONS,
-  STATUS_NAMES,
-  STATUS_TAG_TYPES,
   formatMessageContent,
   formatTime,
 } from "@/utils/format";
@@ -18,25 +16,22 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  stop: [];
-  continue: [];
   steer: [text: string];
   answer: [payload: { interruptId: string; answer: string }];
   validationError: [message: string];
 }>();
 
 const steerText = ref("");
-const goalExpanded = ref<string[]>(["goal"]);
+const goalExpanded = ref(false);
 
 watch(
   () => props.task.id,
   () => {
     steerText.value = "";
+    goalExpanded.value = false;
   },
 );
 
-const canStop = computed(() => ["running", "stopping"].includes(props.task.status));
-const canContinue = computed(() => ["stopped", "failed"].includes(props.task.status));
 const canSteer = computed(() =>
   ["running", "stopping", "stopped", "waiting"].includes(props.task.status),
 );
@@ -67,375 +62,365 @@ function handleSteerKeydown(event: Event | KeyboardEvent) {
 </script>
 
 <template>
-  <section id="task-view" class="task-view">
-    <div class="task-heading">
-      <div>
-        <div class="task-heading-line">
-          <h1>任务工作区</h1>
-          <el-tag
-            id="task-status"
-            size="small"
-            effect="light"
-            :type="STATUS_TAG_TYPES[task.status] ?? 'info'"
-          >
-            {{ STATUS_NAMES[task.status] ?? task.status }}
-          </el-tag>
+  <section id="task-view" class="task-workspace">
+    <div class="timeline-scroll">
+      <div class="timeline-inner">
+        <div class="goal-summary-bar">
+          <div class="goal-summary-top">
+            <span id="status-description" class="status-note" role="status">
+              {{ STATUS_DESCRIPTIONS[task.status] ?? "" }}
+            </span>
+            <button
+              type="button"
+              class="goal-toggle-btn"
+              @click="goalExpanded = !goalExpanded"
+            >
+              {{ goalExpanded ? "收起任务目标" : "查看任务目标" }}
+            </button>
+          </div>
+          <p v-show="goalExpanded" id="task-goal" class="goal-full-text">{{ task.goal }}</p>
         </div>
-        <p id="task-created" class="muted">
-          创建于 {{ formatTime(task.created_at, true) }}
-        </p>
-      </div>
 
-      <div class="run-actions">
-        <el-button
-          v-if="canStop"
-          id="stop-task"
-          :icon="VideoPause"
-          :disabled="busy || task.status === 'stopping'"
-          @click="emit('stop')"
-        >
-          {{ task.status === "stopping" ? "等待安全停止" : "停止运行" }}
-        </el-button>
-        <el-button
-          v-if="canContinue"
-          id="continue-task"
-          type="primary"
-          :icon="VideoPlay"
-          :disabled="busy"
-          @click="emit('continue')"
-        >
-          {{ task.status === "failed" ? "重试继续" : "继续运行" }}
-        </el-button>
+        <el-alert
+          v-if="task.error"
+          id="task-error"
+          type="error"
+          :title="task.error"
+          show-icon
+          :closable="false"
+        />
+
+        <div id="messages" class="messages-stream">
+          <div v-if="!formattedMessages.length" class="stream-empty">
+            任务已启动，正在等待 Agent 生成第一条输出…
+          </div>
+
+          <template v-for="message in formattedMessages" :key="message.id">
+            <div
+              v-if="message.role === 'human' || message.role === 'user'"
+              class="msg-row msg-user"
+            >
+              <div class="user-bubble">{{ message.content }}</div>
+            </div>
+
+            <details v-else-if="message.role === 'tool'" class="msg-tool">
+              <summary>{{ ROLE_NAMES[message.role] ?? message.role }}</summary>
+              <pre>{{ message.content }}</pre>
+            </details>
+
+            <article v-else class="msg-row msg-agent">
+              <div class="msg-agent-label">
+                {{ ROLE_NAMES[message.role] ?? message.role }}
+              </div>
+              <div class="msg-agent-prose">{{ message.content }}</div>
+            </article>
+          </template>
+        </div>
+
+        <div v-if="task.steers.length" id="steer-history" class="steer-timeline">
+          <div class="steer-timeline-label">运行中追加要求</div>
+          <div v-for="steer in task.steers" :key="steer.id" class="steer-item">
+            <p class="steer-item-text">{{ steer.text }}</p>
+            <div class="steer-item-meta tabular-nums">
+              <el-tag
+                size="small"
+                effect="light"
+                :type="steer.applied_at ? 'success' : 'warning'"
+              >
+                {{ steer.applied_at ? "已生效" : "已接收，等待生效" }}
+              </el-tag>
+              <span>接收 {{ formatTime(steer.received_at) }}</span>
+              <span v-if="steer.applied_at">生效 {{ formatTime(steer.applied_at) }}</span>
+            </div>
+          </div>
+        </div>
+        <div v-else id="steer-history" class="steer-empty" />
+
+        <QuestionPanel
+          v-if="task.question"
+          :question="task.question"
+          :busy="busy"
+          @submit="emit('answer', $event)"
+          @validation-error="emit('validationError', $event)"
+        />
       </div>
     </div>
 
-    <p id="status-description" class="status-description" role="status">
-      {{ STATUS_DESCRIPTIONS[task.status] ?? "" }}
-    </p>
-
-    <el-collapse v-model="goalExpanded" class="goal-panel">
-      <el-collapse-item title="任务要求" name="goal">
-        <p id="task-goal" class="goal-text">{{ task.goal }}</p>
-      </el-collapse-item>
-    </el-collapse>
-
-    <el-alert
-      v-if="task.error"
-      id="task-error"
-      class="task-error"
-      type="error"
-      :title="task.error"
-      show-icon
-      :closable="false"
-    />
-
-    <QuestionPanel
-      v-if="task.question"
-      :question="task.question"
-      :busy="busy"
-      @submit="emit('answer', $event)"
-      @validation-error="emit('validationError', $event)"
-    />
-
-    <section class="conversation-section" aria-labelledby="conversation-title">
-      <div class="section-title">
-        <h2 id="conversation-title">任务对话</h2>
-        <span id="message-count" class="muted">
-          {{ formattedMessages.length ? `${formattedMessages.length} 条` : "" }}
-        </span>
-      </div>
-
-      <div id="messages" class="messages">
-        <p v-if="!formattedMessages.length" class="message-empty">
-          任务开始后，Agent 的回复会显示在这里。
-        </p>
-        <template v-for="message in formattedMessages" :key="message.id">
-          <details v-if="message.role === 'tool'" class="message tool">
-            <summary class="message-role">{{ ROLE_NAMES[message.role] ?? message.role }}</summary>
-            <div class="message-content">{{ message.content }}</div>
-          </details>
-          <article v-else class="message" :class="message.role">
-            <div class="message-role">{{ ROLE_NAMES[message.role] ?? message.role }}</div>
-            <div class="message-content">{{ message.content }}</div>
-          </article>
-        </template>
-      </div>
-    </section>
-
-    <section class="steer-section" aria-labelledby="steer-title">
-      <div class="section-title">
-        <h2 id="steer-title">追加要求</h2>
-        <span class="muted">在下一次模型决策前生效</span>
-      </div>
-
-      <div id="steer-history" class="steer-history">
-        <article v-for="steer in task.steers" :key="steer.id" class="steer-entry">
-          <p>{{ steer.text }}</p>
-          <div class="steer-meta">
-            <el-tag
-              size="small"
-              effect="light"
-              :type="steer.applied_at ? 'success' : 'warning'"
-            >
-              {{ steer.applied_at ? "已生效" : "已接收，等待生效" }}
-            </el-tag>
-            <span>接收 {{ formatTime(steer.received_at) }}</span>
-            <span v-if="steer.applied_at">生效 {{ formatTime(steer.applied_at) }}</span>
-          </div>
-        </article>
-      </div>
-
-      <el-form @submit.prevent="submitSteer">
+    <div class="composer-dock">
+      <div class="composer-box" :class="{ disabled: !canSteer || busy }">
         <el-input
           id="steer-text"
           v-model="steerText"
           type="textarea"
-          :rows="2"
+          :autosize="{ minRows: 2, maxRows: 5 }"
           :maxlength="8000"
+          resize="none"
           :disabled="!canSteer || busy"
-          placeholder="例如：保留归档目录，报告新增依赖分析。"
+          placeholder="运行中随时追加或修正要求，例如：保留归档目录，报告新增依赖分析"
           @keydown="handleSteerKeydown"
         />
-        <div class="form-footer">
-          <span id="steer-hint" class="muted">
+        <div class="composer-footer">
+          <span id="steer-hint" class="composer-hint">
             {{
               canSteer
-                ? "已开始的操作会先完成。"
-                : "当前任务已结束，可新建任务继续整理。"
+                ? "在下一次模型决策前生效 · Ctrl/⌘ + Enter 发送"
+                : "当前任务已结束，可新建任务继续整理"
             }}
           </span>
           <el-button
             id="steer-submit"
             type="primary"
+            size="small"
+            :icon="Promotion"
             :disabled="!canSteer || busy || !steerText.trim()"
             @click="submitSteer"
           >
             发送要求
           </el-button>
         </div>
-      </el-form>
-    </section>
+      </div>
+    </div>
   </section>
 </template>
 
 <style scoped>
-.task-heading {
+.task-workspace {
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 14px;
+  flex-direction: column;
+  background: var(--agentos-bg);
 }
 
-.task-heading-line {
+.timeline-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 28px 32px;
+  scrollbar-width: thin;
+  scrollbar-color: #c5d1dc transparent;
+}
+
+.timeline-inner {
+  width: min(800px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.goal-summary-bar {
+  padding: 11px 14px;
+  border: 1px solid var(--agentos-line);
+  border-radius: 10px;
+  background: var(--agentos-surface-alt);
+}
+
+.goal-summary-top {
   display: flex;
   align-items: center;
-  gap: 13px;
-  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.task-heading h1 {
-  margin: 0;
-  font-size: 23px;
-  font-weight: 650;
-  line-height: 1.4;
+.status-note {
+  font-size: 12.5px;
+  color: var(--agentos-muted);
+  line-height: 1.5;
 }
 
-.task-heading .muted {
-  margin: 6px 0 0;
+.goal-toggle-btn {
+  flex-shrink: 0;
+  border: 0;
+  padding: 2px 6px;
+  background: transparent;
+  color: var(--agentos-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
 }
 
-.run-actions {
+.goal-toggle-btn:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.goal-full-text {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px dashed var(--agentos-line);
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--agentos-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.messages-stream {
   display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.stream-empty {
+  padding: 20px 0;
+  color: var(--agentos-subtle);
+  font-size: 13.5px;
+}
+
+.msg-user {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.user-bubble {
+  max-width: min(82%, 640px);
+  padding: 11px 16px;
+  border-radius: 12px;
+  background: var(--agentos-surface);
+  color: var(--agentos-ink);
+  font-size: 14.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.msg-agent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.msg-agent-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--agentos-muted);
+}
+
+.msg-agent-prose {
+  color: var(--agentos-ink);
+  font-size: 14.5px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 74ch;
+}
+
+.msg-tool {
+  padding: 8px 12px;
+  border: 1px solid var(--agentos-line);
+  border-radius: 8px;
+  background: var(--agentos-surface-alt);
+  font-size: 12px;
+}
+
+.msg-tool summary {
+  cursor: pointer;
+  color: var(--agentos-muted);
+  font-weight: 550;
+}
+
+.msg-tool pre {
+  margin: 8px 0 0;
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 11.5px;
+  color: #485b6d;
+}
+
+.steer-timeline {
+  border-top: 1px solid var(--agentos-line);
+  padding-top: 16px;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
 }
 
-.status-description {
-  margin: 19px 0 22px;
-  padding-left: 12px;
-  border-left: 3px solid #cbdaf1;
-  color: #5d6f86;
+.steer-timeline-label {
   font-size: 12px;
-  line-height: 1.8;
-}
-
-.goal-panel {
-  margin-bottom: 28px;
-  border: 0;
-  border-radius: 7px;
-  background: #f6f8fb;
-  padding: 4px 17px;
-}
-
-:deep(.el-collapse-item__header) {
-  background: transparent;
-  border-bottom: 0;
-  font-size: 12px;
-  font-weight: 650;
-  color: #546a84;
-  height: 40px;
-}
-
-:deep(.el-collapse-item__wrap) {
-  background: transparent;
-  border-bottom: 0;
-}
-
-:deep(.el-collapse-item__content) {
-  padding-bottom: 12px;
-}
-
-.goal-text {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 13px;
-}
-
-.task-error {
-  margin-bottom: 24px;
-}
-
-.section-title {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 15px;
-}
-
-.section-title h2 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 650;
-}
-
-.conversation-section {
-  margin-bottom: 27px;
-}
-
-.messages {
-  display: flex;
-  flex-direction: column;
-  gap: 19px;
-}
-
-.message {
-  padding: 0 0 0 15px;
-  border-left: 2px solid #dee6f0;
-}
-
-.message.assistant,
-.message.ai {
-  border-left-color: #7ca3dc;
-}
-
-.message-role {
-  color: #647891;
-  font-size: 11px;
-  font-weight: 650;
-  margin-bottom: 6px;
-}
-
-.message-content {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  line-height: 1.85;
-  font-size: 13px;
-}
-
-.message.tool {
-  padding: 9px 12px;
-  background: #f7f9fc;
-  border-radius: 4px;
-  font-size: 12px;
-}
-
-.message.tool .message-content {
-  max-height: 240px;
-  overflow: auto;
-  font-size: 12px;
-}
-
-.message-empty {
-  margin: 0;
-  padding: 18px 0;
+  font-weight: 600;
   color: var(--agentos-muted);
-  font-size: 13px;
 }
 
-.steer-section {
-  border-top: 1px solid var(--agentos-line);
-  padding-top: 23px;
+.steer-item {
+  padding: 11px 14px;
+  border: 1px solid #d5e2ec;
+  border-radius: 10px;
+  background: #f6f9fc;
 }
 
-.steer-section .section-title {
+.steer-item-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--agentos-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.steer-item-meta {
+  margin-top: 7px;
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--agentos-muted);
 }
 
-.steer-history {
-  margin-bottom: 12px;
-}
-
-.steer-history:empty {
+.steer-empty {
   display: none;
 }
 
-.steer-entry {
-  padding: 11px 13px;
-  margin-bottom: 10px;
-  background: #f1f5fc;
-  border-radius: 5px;
+.composer-dock {
+  flex: none;
+  padding: 10px 28px 16px;
+  border-top: 1px solid #edf1f5;
+  background: var(--agentos-bg);
 }
 
-.steer-entry p {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 13px;
+.composer-box {
+  width: min(800px, 100%);
+  margin: 0 auto;
+  border: 1px solid var(--agentos-line-strong);
+  border-radius: 12px;
+  background: #ffffff;
+  overflow: hidden;
+  transition: border-color 0.15s ease;
 }
 
-.steer-meta {
-  margin-top: 6px;
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  align-items: center;
-  font-size: 11px;
-  color: var(--agentos-muted);
+.composer-box:focus-within {
+  border-color: var(--agentos-accent);
 }
 
-.form-footer {
+.composer-box.disabled {
+  background: #f8fafc;
+}
+
+.composer-box :deep(.el-textarea__inner) {
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 11px 14px 4px;
+  background: transparent;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--agentos-ink);
+}
+
+.composer-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  margin-top: 10px;
+  gap: 12px;
+  padding: 6px 10px 9px 14px;
 }
 
-@media (max-width: 620px) {
-  .task-heading {
-    flex-wrap: wrap;
-  }
-
-  .task-heading-line {
-    gap: 10px;
-  }
-
-  .task-heading h1 {
-    font-size: 21px;
-  }
-
-  .status-description {
-    margin-top: 16px;
-  }
-
-  .form-footer {
-    align-items: flex-start;
-  }
-
-  .form-footer .muted {
-    max-width: 55%;
-  }
+.composer-hint {
+  font-size: 12px;
+  color: var(--agentos-subtle);
 }
 </style>

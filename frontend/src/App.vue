@@ -105,21 +105,20 @@ function handleValidationError(message: string) {
         @close="clearError"
       />
 
-      <main id="main-content" class="main-scroll">
-        <EmptyWorkspace
-          v-if="!currentTask"
-          :demo-prompt="config?.demo_prompt ?? ''"
-          :configured="config?.configured ?? false"
-          :busy="busy"
-          @create="openCreateDialog"
-          @quick-run="handleQuickRun"
-        />
+      <main id="main-content" class="main-body">
+        <div v-if="!currentTask" class="empty-scroll">
+          <EmptyWorkspace
+            :demo-prompt="config?.demo_prompt ?? ''"
+            :configured="config?.configured ?? false"
+            :busy="busy"
+            @create="openCreateDialog"
+            @quick-run="handleQuickRun"
+          />
+        </div>
         <TaskWorkspace
           v-else
           :task="currentTask"
           :busy="busy"
-          @stop="stopCurrentTask"
-          @continue="continueCurrentTask"
           @steer="submitSteer"
           @answer="submitAnswer($event.interruptId, $event.answer)"
           @validation-error="handleValidationError"
@@ -182,13 +181,19 @@ function handleValidationError(message: string) {
   border-radius: 0;
 }
 
-.main-scroll {
+.main-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.empty-scroll {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   padding: 24px 28px 36px;
-  scrollbar-width: thin;
-  scrollbar-color: #c5d1dc transparent;
 }
 
 .desktop-inspector {
