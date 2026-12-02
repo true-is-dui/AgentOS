@@ -42,11 +42,6 @@ const sortedFiles = computed(() => {
   );
 });
 
-const tabOptions = computed(() => [
-  { label: `文件 (${sortedFiles.value.length})`, value: "files" },
-  { label: `执行记录 (${props.task?.events.length ?? 0})`, value: "events" },
-]);
-
 const metricRows = computed(() => {
   const metrics = props.task?.metrics;
   return [
@@ -103,8 +98,29 @@ function toggleEvent(eventId: number, event: Event) {
       />
     </div>
 
-    <div class="inspector-tabs">
-      <el-segmented v-model="activeTab" :options="tabOptions" block />
+    <div class="inspector-tabs" role="tablist" aria-label="工作区视图切换">
+      <button
+        type="button"
+        role="tab"
+        class="tab-btn"
+        :class="{ active: activeTab === 'files' }"
+        :aria-selected="activeTab === 'files'"
+        @click="activeTab = 'files'"
+      >
+        <span>文件</span>
+        <span class="tab-count tabular-nums">{{ sortedFiles.length }}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tab-btn"
+        :class="{ active: activeTab === 'events' }"
+        :aria-selected="activeTab === 'events'"
+        @click="activeTab = 'events'"
+      >
+        <span>执行记录</span>
+        <span class="tab-count tabular-nums">{{ task?.events.length ?? 0 }}</span>
+      </button>
     </div>
 
     <div v-show="activeTab === 'files'" class="inspector-body">
@@ -196,8 +212,51 @@ function toggleEvent(eventId: number, event: Event) {
 
 .inspector-tabs {
   flex: none;
-  padding: 12px 16px 10px;
-  border-bottom: 1px solid var(--agentos-line);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 12px 16px 0;
+  padding: 3px;
+  border-radius: 8px;
+  background: #ebeff4;
+}
+
+.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--agentos-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.tab-btn:hover {
+  color: var(--agentos-ink);
+}
+
+.tab-btn.active {
+  background: #ffffff;
+  color: var(--agentos-accent);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(15, 35, 55, 0.08);
+}
+
+.tab-count {
+  font-size: 11.5px;
+  color: var(--agentos-subtle);
+}
+
+.tab-btn.active .tab-count {
+  color: var(--agentos-accent);
 }
 
 .inspector-body {

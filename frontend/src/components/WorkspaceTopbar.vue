@@ -40,6 +40,7 @@ const fileCount = computed(() => props.task?.files.length ?? 0);
           id="task-status"
           size="small"
           effect="light"
+          disable-transitions
           :type="STATUS_TAG_TYPES[task.status] ?? 'info'"
         >
           {{ STATUS_NAMES[task.status] ?? task.status }}

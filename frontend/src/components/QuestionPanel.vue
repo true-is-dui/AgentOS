@@ -48,7 +48,7 @@ function handleKeydown(event: Event | KeyboardEvent) {
         <span class="question-dot" aria-hidden="true" />
         <h2 id="question-title">需要你确认执行范围</h2>
       </div>
-      <el-tag type="warning" effect="light" size="small">等待回答</el-tag>
+      <el-tag type="warning" effect="light" size="small" disable-transitions>等待回答</el-tag>
     </div>
 
     <p id="question-text" class="question-text">{{ question.question }}</p>
@@ -68,6 +68,7 @@ function handleKeydown(event: Event | KeyboardEvent) {
             size="small"
             type="warning"
             effect="plain"
+            disable-transitions
             class="recommended-tag"
           >
             推荐
@@ -161,9 +162,15 @@ function handleKeydown(event: Event | KeyboardEvent) {
   margin-right: 0 !important;
   padding: 10px 12px !important;
   background: #ffffff;
+  border-color: #dfd3bd !important;
   border-radius: 8px !important;
   white-space: normal;
   line-height: 1.55;
+}
+
+.question-option.is-checked {
+  border-color: var(--agentos-accent) !important;
+  background: #f5f9fc;
 }
 
 :deep(.el-radio__label) {

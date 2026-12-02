@@ -57,6 +57,10 @@ export function useAgentOs() {
         const detail = await agentOsApi.getTaskDetail(targetId);
         if (selectedId.value === targetId) {
           currentTask.value = detail;
+          const idx = tasks.value.findIndex((t) => t.id === detail.id);
+          if (idx !== -1 && tasks.value[idx].status !== detail.status) {
+            tasks.value[idx] = { ...tasks.value[idx], status: detail.status, error: detail.error };
+          }
         }
       }
       connected.value = true;

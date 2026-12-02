@@ -125,6 +125,7 @@ function handleSteerKeydown(event: Event | KeyboardEvent) {
               <el-tag
                 size="small"
                 effect="light"
+                disable-transitions
                 :type="steer.applied_at ? 'success' : 'warning'"
               >
                 {{ steer.applied_at ? "已生效" : "已接收，等待生效" }}
