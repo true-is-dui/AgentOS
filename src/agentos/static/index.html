@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>AgentOS · 运行操作台</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand" href="/" aria-label="AgentOS 首页"><span class="brand-mark" aria-hidden="true">a</span><span>AgentOS</span></a>
+    <span class="header-title">运行操作台</span>
+    <span id="model-label" class="model-label">正在连接服务</span>
+  </header>
+  <div id="connection-banner" class="banner connection" role="status" hidden></div>
+  <div id="error-banner" class="banner error" role="alert" hidden><span></span><button type="button" aria-label="关闭错误提示">关闭</button></div>
+  <div class="app-layout">
+    <aside class="task-sidebar" aria-label="任务导航">
+      <div class="sidebar-heading"><h2>任务</h2><button id="new-task" class="button small primary" type="button">新建任务</button></div>
+      <p class="sidebar-note">每个新任务使用独立的初始资料副本。</p>
+      <nav id="task-list" class="task-list" aria-label="任务列表"><p class="muted">正在读取任务…</p></nav>
+      <div class="sidebar-footer"><span class="connection-dot" aria-hidden="true"></span><span id="connection-label">连接中</span><a href="/docs" target="_blank" rel="noopener">API 文档</a></div>
+    </aside>
+    <main id="main-content" class="main-content">
+      <section id="empty-state" class="empty-state">
+        <div class="empty-symbol" aria-hidden="true"><span></span><span></span><span></span></div>
+        <h1>开始你的第一个任务</h1>
+        <p>从项目资料整理开始。运行时可以追加要求，在关键歧义处回答问题，也可以停止后继续完成。</p>
+        <button id="empty-create" class="button primary" type="button">创建资料整理任务</button>
+        <div class="empty-capabilities"><span>检索与整理资料</span><span>控制执行过程</span><span>生成 Markdown / PDF</span></div>
+      </section>
+      <section id="task-view" class="task-view" hidden>
+        <div class="task-heading">
+          <div><div class="task-heading-line"><h1>任务工作区</h1><span id="task-status" class="status"></span></div><p id="task-created" class="muted"></p></div>
+          <div class="run-actions"><button id="stop-task" class="button stop" type="button" hidden>停止运行</button><button id="continue-task" class="button primary" type="button" hidden>继续运行</button></div>
+        </div>
+        <p id="status-description" class="status-description" role="status"></p>
+        <details class="goal-panel" open><summary>任务要求</summary><p id="task-goal"></p></details>
+        <div id="task-error" class="task-error" role="alert" hidden></div>
+        <section id="question-panel" class="question-panel" aria-labelledby="question-title" hidden>
+          <div class="section-title"><h2 id="question-title">需要你确认</h2><span class="status waiting">等待回答</span></div>
+          <p id="question-text"></p>
+          <form id="answer-form"><fieldset id="question-options"><legend class="sr-only">选择候选方案</legend></fieldset><label for="custom-answer">或输入自己的决定</label><textarea id="custom-answer" rows="2" maxlength="8000" placeholder="说明你希望采用的范围或方案"></textarea><button id="answer-submit" class="button primary" type="submit">确认并继续</button></form>
+        </section>
+        <section class="conversation-section" aria-labelledby="conversation-title">
+          <div class="section-title"><h2 id="conversation-title">任务对话</h2><span id="message-count" class="muted"></span></div>
+          <div id="messages" class="messages"></div>
+        </section>
+        <section class="steer-section" aria-labelledby="steer-title">
+          <div class="section-title"><h2 id="steer-title">追加要求</h2><span class="muted">在下一次模型决策前生效</span></div>
+          <div id="steer-history" class="steer-history"></div>
+          <form id="steer-form"><label class="sr-only" for="steer-text">新的任务要求</label><textarea id="steer-text" rows="2" maxlength="8000" placeholder="例如：保留归档目录，报告新增依赖分析。" required></textarea><div class="form-footer"><span id="steer-hint" class="muted">已开始的操作会先完成。</span><button id="steer-submit" class="button primary" type="submit">发送要求</button></div></form>
+        </section>
+      </section>
+    </main>
+    <aside id="inspector" class="inspector" aria-label="任务结果与执行记录">
+      <section class="files-section"><div class="section-title"><h2>工作区文件</h2><span id="file-count" class="count">0</span></div><p class="muted inspector-note">选择文本文件预览，或打开生成的报告。</p><div id="file-list" class="file-list"><p class="muted">创建任务后查看资料与结果。</p></div></section>
+      <section class="usage-section"><h2>本次运行用量</h2><dl id="metrics" class="metrics"><div><dt>模型调用</dt><dd>—</dd></div><div><dt>输入 Token</dt><dd>—</dd></div><div><dt>输出 Token</dt><dd>—</dd></div><div><dt>模型耗时</dt><dd>—</dd></div></dl></section>
+      <section class="events-section"><div class="section-title"><h2>执行记录</h2><span id="event-count" class="count">0</span></div><p class="muted inspector-note">最新事件显示在前，可展开查看详情。</p><div id="event-list" class="event-list"><p class="muted">运行事件将显示在这里。</p></div></section>
+    </aside>
+  </div>
+  <dialog id="create-dialog" class="create-dialog">
+    <div class="dialog-heading"><h2>新建任务</h2><button class="icon-button" data-close="create-dialog" type="button" aria-label="关闭新建任务窗口">×</button></div>
+    <p class="muted">使用全新的隔离资料副本开始，可反复演示。</p>
+    <p id="create-error" class="task-error" role="alert" hidden></p>
+    <form id="create-form"><label for="goal-input">希望 Agent 完成什么？</label><textarea id="goal-input" rows="7" maxlength="8000" required placeholder="描述资料整理范围和需要生成的报告"></textarea><div class="dialog-actions"><button id="use-demo" class="button subtle" type="button">填入演示任务</button><button id="create-submit" class="button primary" type="submit">创建并运行</button></div></form>
+  </dialog>
+  <dialog id="preview-dialog" class="preview-dialog">
+    <div class="dialog-heading"><h2 id="preview-title">文件预览</h2><button class="icon-button" data-close="preview-dialog" type="button" aria-label="关闭文件预览">×</button></div>
+    <p class="muted">文本原文</p><pre id="preview-content"></pre><div class="dialog-actions"><a id="preview-download" class="button subtle" target="_blank" rel="noopener">打开文件</a><button class="button primary" data-close="preview-dialog" type="button">关闭预览</button></div>
+  </dialog>
+</body>
+</html>
