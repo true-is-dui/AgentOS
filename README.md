@@ -1,6 +1,6 @@
 # AgentOS
 
-基于 LangGraph 的交互式 Agent 运行管理原型。以仓库中的《2026OS实验课大作业 誓死相信软工.pdf》为需求依据，支持资料检索与整理、Stop/Continue、运行中追加要求（Steer）、主动澄清（AskUser），以及 Markdown/PDF 报告生成。
+基于 LangGraph 的交互式 Agent 运行管理原型。以[选题报告《2026OS实验课大作业 誓死相信软工》](<docs/2026OS实验课大作业 誓死相信软工.pdf>)为需求依据，支持资料检索与整理、Stop/Continue、运行中追加要求（Steer）、主动澄清（AskUser），以及 Markdown/PDF 报告生成。
 
 ## 启动
 
@@ -76,7 +76,7 @@ src/agentos/
   static/         Web 操作台
 tests/            真实 LangGraph/SQLite 的确定性测试
 scripts/          真实模型演示与效果对照
-docs/             需求、架构、验证记录
+docs/             原始选题报告、需求、架构、验证记录
 ```
 
 [需求规格](docs/srs.md)定义验收行为；[架构与调研](docs/architecture.md)解释框架复用、职责边界和恢复语义。完整数据库结构由存储模块和 LangGraph checkpointer 管理，具体 API 由 FastAPI 自动生成。
