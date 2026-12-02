@@ -3,9 +3,12 @@ import { ref } from "vue";
 import AppHeader from "@/components/AppHeader.vue";
 import CreateTaskDialog from "@/components/CreateTaskDialog.vue";
 import EmptyWorkspace from "@/components/EmptyWorkspace.vue";
+import FilePreviewDialog from "@/components/FilePreviewDialog.vue";
+import TaskInspector from "@/components/TaskInspector.vue";
 import TaskSidebar from "@/components/TaskSidebar.vue";
 import TaskWorkspace from "@/components/TaskWorkspace.vue";
 import { useAgentOs } from "@/composables/useAgentOs";
+import type { WorkspaceFile } from "@/types/api";
 
 const {
   config,
@@ -26,6 +29,8 @@ const {
 
 const createDialogVisible = ref(false);
 const createError = ref<string | null>(null);
+const previewVisible = ref(false);
+const previewFile = ref<WorkspaceFile | null>(null);
 
 function openCreateDialog() {
   createError.value = null;
@@ -42,6 +47,11 @@ async function handleCreateSubmit(goal: string) {
     createError.value = errorMessage.value;
     clearError();
   }
+}
+
+function openFilePreview(file: WorkspaceFile) {
+  previewFile.value = file;
+  previewVisible.value = true;
 }
 
 function handleValidationError(message: string) {
@@ -93,9 +103,11 @@ function handleValidationError(message: string) {
       />
     </main>
 
-    <aside id="inspector" class="inspector" aria-label="任务结果与执行记录">
-      <p class="muted">工作区文件与执行记录面板将在下一步接入。</p>
-    </aside>
+    <TaskInspector
+      :task-id="selectedId"
+      :task="currentTask"
+      @preview="openFilePreview"
+    />
   </div>
 
   <CreateTaskDialog
@@ -105,6 +117,12 @@ function handleValidationError(message: string) {
     :busy="busy"
     :error="createError"
     @submit="handleCreateSubmit"
+  />
+
+  <FilePreviewDialog
+    v-model:visible="previewVisible"
+    :task-id="selectedId"
+    :file="previewFile"
   />
 </template>
 
@@ -127,13 +145,6 @@ function handleValidationError(message: string) {
   background: var(--agentos-panel);
 }
 
-.inspector {
-  border-left: 1px solid var(--agentos-line);
-  padding: 27px 21px;
-  min-width: 0;
-  background: #fafbfd;
-}
-
 @media (min-width: 1500px) {
   .main-content {
     padding-left: 52px;
@@ -149,21 +160,11 @@ function handleValidationError(message: string) {
   .main-content {
     padding: 27px 23px;
   }
-
-  .inspector {
-    padding: 25px 16px;
-  }
 }
 
 @media (max-width: 950px) {
   .app-layout {
     grid-template-columns: 210px minmax(0, 1fr);
-  }
-
-  .inspector {
-    grid-column: 2;
-    border-left: 0;
-    border-top: 1px solid var(--agentos-line);
   }
 }
 
@@ -175,10 +176,6 @@ function handleValidationError(message: string) {
 
   .main-content {
     padding: 25px 18px;
-  }
-
-  .inspector {
-    padding: 24px 18px;
   }
 }
 </style>
