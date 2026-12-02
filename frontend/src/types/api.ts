@@ -1,0 +1,104 @@
+export type TaskStatus =
+  | "running"
+  | "stopping"
+  | "stopped"
+  | "waiting"
+  | "completed"
+  | "failed";
+
+export interface AppConfig {
+  model: string;
+  configured: boolean;
+  demo_prompt: string;
+}
+
+export interface TaskMetrics {
+  model_calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  model_seconds: number;
+}
+
+export interface TaskSummary {
+  id: string;
+  goal: string;
+  status: TaskStatus;
+  created_at: string;
+  updated_at: string;
+  stop_requested: number;
+  error: string | null;
+  metrics: TaskMetrics;
+}
+
+export interface TaskQuestion {
+  kind: "ask_user";
+  question: string;
+  options: string[];
+  recommended: string;
+  interrupt_id: string;
+}
+
+export type MessageRole = "human" | "ai" | "user" | "assistant" | "tool" | "system";
+
+export interface MessageTextPart {
+  text?: string;
+}
+
+export interface TaskMessage {
+  role: MessageRole;
+  content: string | Array<string | MessageTextPart>;
+}
+
+export interface SteerRecord {
+  id: string;
+  task_id: string;
+  text: string;
+  received_at: string;
+  applied_at: string | null;
+}
+
+export interface TaskEvent {
+  id: number;
+  task_id: string;
+  kind: string;
+  data: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface WorkspaceFile {
+  path: string;
+  size: number;
+}
+
+export interface TaskOperation {
+  task_id: string;
+  call_id: string;
+  name: string;
+  args: Record<string, unknown>;
+  status: string;
+  plan: Record<string, unknown>;
+  result: string | null;
+}
+
+export interface TaskDetail extends TaskSummary {
+  question: TaskQuestion | null;
+  messages: TaskMessage[];
+  steers: SteerRecord[];
+  events: TaskEvent[];
+  operations: TaskOperation[];
+  files: WorkspaceFile[];
+  checkpoint_id: string | null;
+}
+
+export interface CreateTaskRequest {
+  goal: string;
+}
+
+export interface SteerRequest {
+  text: string;
+}
+
+export interface AnswerRequest {
+  interrupt_id: string;
+  answer: string;
+}

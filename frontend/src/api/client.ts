@@ -1,0 +1,104 @@
+import type {
+  AnswerRequest,
+  AppConfig,
+  CreateTaskRequest,
+  SteerRequest,
+  TaskDetail,
+  TaskSummary,
+} from "@/types/api";
+
+const REQUEST_TIMEOUT_MS = 15000;
+
+async function parseErrorDetail(response: Response): Promise<string> {
+  let detail = `请求失败（${response.status}）`;
+  try {
+    const body = (await response.json()) as { detail?: unknown };
+    if (typeof body.detail === "string") {
+      detail = body.detail;
+    } else if (body.detail !== undefined) {
+      detail = JSON.stringify(body.detail);
+    } else {
+      detail = JSON.stringify(body);
+    }
+  } catch {
+    // Preserve status fallback when response has no JSON body.
+  }
+  return detail;
+}
+
+async function requestJson<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const response = await fetch(path, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    throw new Error(await parseErrorDetail(response));
+  }
+  return (await response.json()) as T;
+}
+
+export function taskFileUrl(taskId: string, filePath: string): string {
+  const encodedPath = filePath.split("/").map(encodeURIComponent).join("/");
+  return `/api/tasks/${encodeURIComponent(taskId)}/files/${encodedPath}`;
+}
+
+export const agentOsApi = {
+  getConfig(): Promise<AppConfig> {
+    return requestJson<AppConfig>("/api/config");
+  },
+
+  listTasks(): Promise<TaskSummary[]> {
+    return requestJson<TaskSummary[]>("/api/tasks");
+  },
+
+  createTask(payload: CreateTaskRequest): Promise<TaskSummary> {
+    return requestJson<TaskSummary>("/api/tasks", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getTaskDetail(taskId: string): Promise<TaskDetail> {
+    return requestJson<TaskDetail>(`/api/tasks/${encodeURIComponent(taskId)}`);
+  },
+
+  stopTask(taskId: string): Promise<TaskSummary> {
+    return requestJson<TaskSummary>(`/api/tasks/${encodeURIComponent(taskId)}/stop`, {
+      method: "POST",
+    });
+  },
+
+  continueTask(taskId: string): Promise<TaskSummary> {
+    return requestJson<TaskSummary>(`/api/tasks/${encodeURIComponent(taskId)}/continue`, {
+      method: "POST",
+    });
+  },
+
+  steerTask(taskId: string, payload: SteerRequest): Promise<TaskSummary> {
+    return requestJson<TaskSummary>(`/api/tasks/${encodeURIComponent(taskId)}/steer`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  answerTask(taskId: string, payload: AnswerRequest): Promise<TaskSummary> {
+    return requestJson<TaskSummary>(`/api/tasks/${encodeURIComponent(taskId)}/answer`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getTaskFileText(taskId: string, filePath: string): Promise<string> {
+    const response = await fetch(taskFileUrl(taskId, filePath), {
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      throw new Error(`文件读取失败（${response.status}）`);
+    }
+    return response.text();
+  },
+};
