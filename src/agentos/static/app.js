@@ -21,6 +21,9 @@ const eventNames = {
   tool_completed: "工具调用完成", tool_skipped: "跳过旧决策的工具调用",
   completed: "任务完成", failed: "任务执行失败", error: "执行错误",
   recovered: "已恢复任务状态", operation_reused: "复用已完成操作", checkpoint: "保存检查点",
+  model_started: "开始模型推理", model_finished: "模型推理完成",
+  tool_started: "开始工具调用", tool_finished: "工具调用完成",
+  operation_recovered: "已核对并恢复文件操作", service_recovered: "服务重启后恢复任务",
 };
 const roleNames = { user: "你", human: "你", assistant: "Agent", ai: "Agent", tool: "工具结果", system: "系统" };
 const state = { selected: localStorage.getItem("agentos.selected") || null, task: null, config: null, busy: false, polling: false, signatures: {}, questionId: null };

@@ -1,0 +1,196 @@
+import json
+import sqlite3
+from datetime import UTC, datetime
+from pathlib import Path
+from uuid import uuid4
+
+from agentos.domain import Conflict, Status
+
+
+def now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+class Store:
+    def __init__(self, path: Path):
+        self.db = sqlite3.connect(path)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS tasks (
+                id TEXT PRIMARY KEY, goal TEXT NOT NULL, status TEXT NOT NULL,
+                created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+                stop_requested INTEGER NOT NULL DEFAULT 0, error TEXT
+            );
+            CREATE TABLE IF NOT EXISTS events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT NOT NULL,
+                kind TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS steers (
+                id TEXT PRIMARY KEY, task_id TEXT NOT NULL, text TEXT NOT NULL,
+                received_at TEXT NOT NULL, applied_at TEXT
+            );
+            CREATE TABLE IF NOT EXISTS operations (
+                task_id TEXT NOT NULL, call_id TEXT NOT NULL, name TEXT NOT NULL,
+                args TEXT NOT NULL, status TEXT NOT NULL, plan TEXT NOT NULL,
+                result TEXT, PRIMARY KEY(task_id, call_id)
+            );
+            CREATE TABLE IF NOT EXISTS model_usage (
+                task_id TEXT NOT NULL, message_id TEXT NOT NULL,
+                input_tokens INTEGER NOT NULL, output_tokens INTEGER NOT NULL,
+                seconds REAL NOT NULL, PRIMARY KEY(task_id, message_id)
+            );
+        """)
+
+    def close(self):
+        self.db.close()
+
+    def create(self, task_id: str, goal: str):
+        with self.db:
+            self.db.execute(
+                "INSERT INTO tasks(id,goal,status,created_at,updated_at) VALUES (?,?,?,?,?)",
+                (task_id, goal, Status.RUNNING, now(), now()),
+            )
+            self._event(task_id, "created", {"goal": goal})
+
+    def task(self, task_id: str) -> dict:
+        row = self.db.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
+        if row is None:
+            raise KeyError(task_id)
+        return dict(row)
+
+    def tasks(self) -> list[dict]:
+        return [dict(r) for r in self.db.execute("SELECT * FROM tasks ORDER BY created_at DESC")]
+
+    def transition(self, task_id: str, status: Status, *, error: str | None = None):
+        with self.db:
+            self.db.execute(
+                "UPDATE tasks SET status=?,error=?,updated_at=? WHERE id=?",
+                (status, error, now(), task_id),
+            )
+            self._event(task_id, "status", {"status": status, "error": error})
+
+    def stop(self, task_id: str):
+        task = self.task(task_id)
+        if task["status"] in (Status.STOPPING, Status.STOPPED, Status.WAITING):
+            return
+        if task["status"] != Status.RUNNING:
+            raise Conflict("仅运行中的任务可以停止")
+        with self.db:
+            self.db.execute(
+                "UPDATE tasks SET stop_requested=1,status=?,updated_at=? WHERE id=?",
+                (Status.STOPPING, now(), task_id),
+            )
+            self._event(task_id, "stop_requested", {})
+
+    def clear_stop(self, task_id: str):
+        with self.db:
+            self.db.execute("UPDATE tasks SET stop_requested=0 WHERE id=?", (task_id,))
+
+    def add_steer(self, task_id: str, text: str):
+        if self.task(task_id)["status"] == Status.COMPLETED:
+            raise Conflict("任务已经完成，请创建新任务")
+        with self.db:
+            steer_id = str(uuid4())
+            self.db.execute(
+                "INSERT INTO steers(id,task_id,text,received_at) VALUES (?,?,?,?)",
+                (steer_id, task_id, text, now()),
+            )
+            self._event(task_id, "steer_received", {"id": steer_id, "text": text})
+
+    def steers(self, task_id: str) -> list[dict]:
+        return [
+            dict(r)
+            for r in self.db.execute(
+                "SELECT * FROM steers WHERE task_id=? ORDER BY received_at", (task_id,)
+            )
+        ]
+
+    def apply_steers(self, task_id: str, ids: list[str]):
+        with self.db:
+            for steer_id in ids:
+                changed = self.db.execute(
+                    "UPDATE steers SET applied_at=? WHERE id=? AND applied_at IS NULL",
+                    (now(), steer_id),
+                ).rowcount
+                if changed:
+                    self._event(task_id, "steer_applied", {"id": steer_id})
+
+    def _event(self, task_id: str, kind: str, data: dict):
+        self.db.execute(
+            "INSERT INTO events(task_id,kind,data,created_at) VALUES (?,?,?,?)",
+            (task_id, kind, json.dumps(data, ensure_ascii=False), now()),
+        )
+
+    def event(self, task_id: str, kind: str, data: dict):
+        with self.db:
+            self._event(task_id, kind, data)
+
+    def events(self, task_id: str) -> list[dict]:
+        return [
+            dict(r) | {"data": json.loads(r["data"])}
+            for r in self.db.execute("SELECT * FROM events WHERE task_id=? ORDER BY id", (task_id,))
+        ]
+
+    def usage(self, task_id: str, message_id: str, usage: dict, seconds: float):
+        with self.db:
+            self.db.execute(
+                "INSERT OR IGNORE INTO model_usage VALUES (?,?,?,?,?)",
+                (
+                    task_id,
+                    message_id,
+                    usage.get("input_tokens", 0),
+                    usage.get("output_tokens", 0),
+                    seconds,
+                ),
+            )
+
+    def metrics(self, task_id: str) -> dict:
+        return dict(
+            self.db.execute(
+                """
+            SELECT COUNT(*) AS model_calls, COALESCE(SUM(input_tokens),0) AS input_tokens,
+                   COALESCE(SUM(output_tokens),0) AS output_tokens,
+                   COALESCE(SUM(seconds),0) AS model_seconds
+            FROM model_usage WHERE task_id=?
+        """,
+                (task_id,),
+            ).fetchone()
+        )
+
+    def operation(self, task_id: str, call_id: str) -> dict | None:
+        row = self.db.execute(
+            "SELECT * FROM operations WHERE task_id=? AND call_id=?", (task_id, call_id)
+        ).fetchone()
+        if row is None:
+            return None
+        return dict(row) | {"plan": json.loads(row["plan"]), "args": json.loads(row["args"])}
+
+    def prepare(self, task_id: str, call_id: str, name: str, args: dict, plan: dict):
+        with self.db:
+            self.db.execute(
+                "INSERT INTO operations VALUES (?,?,?,?,?,?,NULL)",
+                (
+                    task_id,
+                    call_id,
+                    name,
+                    json.dumps(args, sort_keys=True),
+                    "prepared",
+                    json.dumps(plan),
+                ),
+            )
+
+    def finish(self, task_id: str, call_id: str, result: str):
+        with self.db:
+            self.db.execute(
+                "UPDATE operations SET status='completed',result=? WHERE task_id=? AND call_id=?",
+                (result, task_id, call_id),
+            )
+
+    def operations(self, task_id: str) -> list[dict]:
+        return [
+            dict(r)
+            for r in self.db.execute(
+                "SELECT call_id,name,status,result FROM operations WHERE task_id=?", (task_id,)
+            )
+        ]

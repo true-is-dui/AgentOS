@@ -1,0 +1,118 @@
+import fcntl
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+
+from agentos.config import Settings
+from agentos.demo import DEMO_PROMPT
+from agentos.domain import AnswerRequest, Conflict, CreateTask, SteerRequest
+from agentos.runtime import RunService
+from agentos.store import Store
+
+STATIC = Path(__file__).parent / "static"
+
+
+def create_app(settings: Settings | None = None, model_factory=None, tool_factory=None):
+    settings = settings or Settings()
+
+    @asynccontextmanager
+    async def lifespan(app):
+        settings.data_dir.mkdir(parents=True, exist_ok=True)
+        with (settings.data_dir / "runtime.lock").open("w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            store = Store(settings.data_dir / "tasks.sqlite")
+            async with AsyncSqliteSaver.from_conn_string(
+                str(settings.data_dir / "checkpoints.sqlite")
+            ) as checkpointer:
+                await checkpointer.setup()
+                kwargs = {"tool_factory": tool_factory} if tool_factory else {}
+                service = RunService(settings, store, checkpointer, model_factory, **kwargs)
+                app.state.service = service
+                await service.recover()
+                try:
+                    yield
+                finally:
+                    await service.close()
+                    store.close()
+
+    app = FastAPI(title="AgentOS", version="0.1.0", lifespan=lifespan)
+
+    @app.exception_handler(Conflict)
+    async def conflict_handler(request, exc):
+        return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+    @app.exception_handler(KeyError)
+    async def missing_handler(request, exc):
+        return JSONResponse(status_code=404, content={"detail": "任务不存在"})
+
+    @app.get("/api/config")
+    async def config():
+        return {
+            "model": settings.model,
+            "configured": bool(settings.key()),
+            "demo_prompt": DEMO_PROMPT,
+        }
+
+    @app.get("/api/tasks")
+    async def tasks(request: Request):
+        service = request.app.state.service
+        return [t | {"metrics": service.store.metrics(t["id"])} for t in service.store.tasks()]
+
+    @app.post("/api/tasks", status_code=201)
+    async def create(body: CreateTask, request: Request):
+        return await request.app.state.service.create(body.goal)
+
+    @app.get("/api/tasks/{task_id}")
+    async def detail(task_id: str, request: Request):
+        return await request.app.state.service.detail(task_id)
+
+    @app.post("/api/tasks/{task_id}/stop")
+    async def stop(task_id: str, request: Request):
+        service = request.app.state.service
+        service.store.stop(task_id)
+        return service.store.task(task_id)
+
+    @app.post("/api/tasks/{task_id}/continue")
+    async def continue_task(task_id: str, request: Request):
+        service = request.app.state.service
+        await service.continue_task(task_id)
+        return service.store.task(task_id)
+
+    @app.post("/api/tasks/{task_id}/steer")
+    async def steer(task_id: str, body: SteerRequest, request: Request):
+        service = request.app.state.service
+        service.store.add_steer(task_id, body.text)
+        return service.store.task(task_id)
+
+    @app.post("/api/tasks/{task_id}/answer")
+    async def answer(task_id: str, body: AnswerRequest, request: Request):
+        service = request.app.state.service
+        await service.continue_task(task_id, body.answer, body.interrupt_id)
+        return service.store.task(task_id)
+
+    @app.get("/api/tasks/{task_id}/files/{path:path}")
+    async def file(task_id: str, path: str, request: Request):
+        try:
+            target = request.app.state.service.workspace(task_id).path(path)
+            if not target.is_file():
+                return JSONResponse(status_code=404, content={"detail": "文件不存在"})
+            media_type = "application/pdf" if target.suffix == ".pdf" else "text/plain"
+            return FileResponse(
+                target, media_type=media_type, headers={"X-Content-Type-Options": "nosniff"}
+            )
+        except ValueError as exc:
+            return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+    @app.get("/")
+    async def index():
+        return FileResponse(STATIC / "index.html")
+
+    app.mount("/static", StaticFiles(directory=STATIC, check_dir=False), name="static")
+    return app
+
+
+app = create_app()
