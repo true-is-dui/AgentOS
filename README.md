@@ -4,7 +4,7 @@
 
 ## 启动
 
-环境：Linux 或 WSL、Python 3.13、[uv](https://docs.astral.sh/uv/)、ripgrep，以及 WeasyPrint 所需的 Pango、HarfBuzz 和中文字体。Ubuntu 可安装：
+环境：Linux 或 WSL、Python 3.13、[uv](https://docs.astral.sh/uv/)、Node.js（用于构建前端）、ripgrep，以及 WeasyPrint 所需的 Pango、HarfBuzz 和中文字体。Ubuntu 可安装：
 
 ```bash
 sudo apt-get install ripgrep libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-noto-cjk
@@ -19,21 +19,19 @@ AGENTOS_API_KEY=your-deepseek-api-key
 AGENTOS_MODEL=deepseek-flash
 ```
 
-也可以通过 `AGENTOS_API_KEY` 环境变量提供密钥。`.env`、数据库、任务工作区和验证输出均被 Git 忽略。
+也可以通过 `AGENTOS_API_KEY` 环境变量提供密钥。`.env`、数据库、任务工作区、前端构建产物和测试输出均被 Git 忽略。
 
-```bash
-uv run uvicorn agentos.api:app --host 127.0.0.1 --port 8000
-```
-
-打开 [运行操作台](http://127.0.0.1:8000)，接口定义见 [FastAPI 文档](http://127.0.0.1:8000/docs)。应用面向本机单用户使用，使用一个服务进程；同一数据目录的第二个进程会被独占锁拒绝。
-
-如需修改前端界面，在 `frontend/` 目录安装依赖并构建至后端静态目录（开发调试也可运行 Vite 并代理 `/api` 至 8000 端口）：
+首次启动或修改前端界面后，先在 `frontend/` 构建静态资源至 `src/agentos/static/`，再启动后端服务（开发调试也可运行 `npm run dev` 并代理 `/api` 至 8000 端口）：
 
 ```bash
 cd frontend
 npm install
 npm run build
+cd ..
+uv run uvicorn agentos.api:app --host 127.0.0.1 --port 8000
 ```
+
+打开 [运行操作台](http://127.0.0.1:8000)，接口定义见 [FastAPI 文档](http://127.0.0.1:8000/docs)。应用面向本机单用户使用，使用一个服务进程；同一数据目录的第二个进程会被独占锁拒绝。
 
 ## 完整演示
 
