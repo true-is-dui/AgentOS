@@ -1,110 +1,164 @@
 <script setup lang="ts">
-defineEmits<{
-  create: [];
+import { ArrowRight } from "@element-plus/icons-vue";
+
+const props = defineProps<{
+  demoPrompt: string;
+  configured: boolean;
+  busy: boolean;
 }>();
+
+const emit = defineEmits<{
+  create: [];
+  quickRun: [goal: string];
+}>();
+
+const presets = [
+  {
+    tag: "完整演示",
+    title: "整理项目资料、确认清理范围并生成 Markdown / PDF 报告",
+    goal: () => props.demoPrompt,
+  },
+  {
+    tag: "快速检索",
+    title: "仅检索包含“预约”的文本并总结 README.md（不改动文件）",
+    goal: () => "仅检索包含‘预约’的文本，阅读 README.md，用一句中文总结。无需修改文件或生成报告。",
+  },
+];
+
+function runPreset(getGoal: () => string) {
+  const goal = getGoal().trim();
+  if (!goal || !props.configured || props.busy) {
+    emit("create");
+    return;
+  }
+  emit("quickRun", goal);
+}
 </script>
 
 <template>
   <section id="empty-state" class="empty-state">
-    <div class="empty-symbol" aria-hidden="true">
-      <span />
-      <span />
-      <span />
+    <div class="empty-header">
+      <h1>选择一个任务，或直接开始新的资料整理</h1>
+      <p>
+        Agent 会在隔离工作区中检索与整理文件。运行过程中你可以随时暂停、从检查点继续，或在关键歧义处作出决定。
+      </p>
     </div>
-    <h1>开始你的第一个任务</h1>
-    <p>
-      从项目资料整理开始。运行时可以追加要求，在关键歧义处回答问题，也可以停止后继续完成。
-    </p>
-    <el-button id="empty-create" type="primary" size="large" @click="$emit('create')">
-      创建资料整理任务
-    </el-button>
-    <div class="empty-capabilities">
-      <span>检索与整理资料</span>
-      <span>控制执行过程</span>
-      <span>生成 Markdown / PDF</span>
+
+    <div class="preset-grid">
+      <button
+        v-for="preset in presets"
+        :key="preset.tag"
+        type="button"
+        class="preset-card"
+        :disabled="busy"
+        @click="runPreset(preset.goal)"
+      >
+        <span class="preset-tag">{{ preset.tag }}</span>
+        <span class="preset-title">{{ preset.title }}</span>
+        <span class="preset-action">
+          <span>直接运行</span>
+          <el-icon><ArrowRight /></el-icon>
+        </span>
+      </button>
+    </div>
+
+    <div class="empty-footer">
+      <el-button id="empty-create" type="primary" @click="emit('create')">
+        自定义新建任务
+      </el-button>
     </div>
   </section>
 </template>
 
 <style scoped>
 .empty-state {
-  max-width: 580px;
-  margin: 100px auto;
-  padding: 24px 0;
+  width: min(740px, 100%);
+  margin: 48px auto;
+  padding: 12px 0;
 }
 
-.empty-symbol {
+.empty-header h1 {
+  margin: 0 0 12px;
+  font-size: 24px;
+  font-weight: 650;
+  line-height: 1.4;
+  color: var(--agentos-ink);
+}
+
+.empty-header p {
+  margin: 0 0 28px;
+  color: var(--agentos-muted);
+  font-size: 14px;
+  line-height: 1.75;
+  max-width: 62ch;
+}
+
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.preset-card {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 7px;
-  margin-bottom: 35px;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--agentos-line);
+  border-radius: 10px;
+  background: var(--agentos-surface-alt);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.empty-symbol span {
-  display: block;
-  width: 52px;
-  height: 8px;
-  border-radius: 2px;
-  background: #c8d9f3;
+.preset-card:hover:not(:disabled) {
+  border-color: var(--agentos-accent);
+  background: var(--agentos-accent-soft);
 }
 
-.empty-symbol span:nth-child(2) {
-  width: 36px;
-  background: #7fa7e2;
+.preset-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e1edf4;
+  color: var(--agentos-accent);
+  font-size: 11px;
+  font-weight: 600;
 }
 
-.empty-symbol span:nth-child(3) {
-  width: 21px;
-  background: var(--agentos-accent);
+.preset-title {
+  color: var(--agentos-ink);
+  font-size: 13.5px;
+  line-height: 1.55;
+  font-weight: 500;
 }
 
-.empty-state h1 {
-  margin: 0 0 17px;
-  font-size: clamp(24px, 2.25vw, 32px);
-  font-weight: 650;
-  max-width: 430px;
-  line-height: 1.5;
-}
-
-.empty-state p {
-  color: var(--agentos-muted);
-  line-height: 1.9;
-  max-width: 430px;
-  margin: 0 0 28px;
-}
-
-.empty-capabilities {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 20px;
-  margin-top: 42px;
-  color: var(--agentos-muted);
+.preset-action {
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 12px;
+  color: var(--agentos-accent);
+  font-weight: 550;
 }
 
-.empty-capabilities span {
-  border-top: 2px solid #dce6f5;
-  padding-top: 9px;
+.empty-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
-@media (max-width: 950px) {
+@media (max-width: 680px) {
   .empty-state {
-    margin: 50px auto;
-  }
-}
-
-@media (max-width: 620px) {
-  .empty-state {
-    margin: 35px auto;
+    margin: 24px auto;
   }
 
-  .empty-state h1 {
-    font-size: 26px;
-  }
-
-  .empty-capabilities {
-    gap: 14px;
+  .preset-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>

@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import AppHeader from "@/components/AppHeader.vue";
 import CreateTaskDialog from "@/components/CreateTaskDialog.vue";
 import EmptyWorkspace from "@/components/EmptyWorkspace.vue";
 import FilePreviewDialog from "@/components/FilePreviewDialog.vue";
 import TaskInspector from "@/components/TaskInspector.vue";
 import TaskSidebar from "@/components/TaskSidebar.vue";
 import TaskWorkspace from "@/components/TaskWorkspace.vue";
+import WorkspaceTopbar from "@/components/WorkspaceTopbar.vue";
 import { useAgentOs } from "@/composables/useAgentOs";
 import type { WorkspaceFile } from "@/types/api";
 
@@ -31,6 +31,7 @@ const createDialogVisible = ref(false);
 const createError = ref<string | null>(null);
 const previewVisible = ref(false);
 const previewFile = ref<WorkspaceFile | null>(null);
+const inspectorOpen = ref(true);
 
 function openCreateDialog() {
   createError.value = null;
@@ -49,6 +50,10 @@ async function handleCreateSubmit(goal: string) {
   }
 }
 
+async function handleQuickRun(goal: string) {
+  await createTask(goal);
+}
+
 function openFilePreview(file: WorkspaceFile) {
   previewFile.value = file;
   previewVisible.value = true;
@@ -60,54 +65,75 @@ function handleValidationError(message: string) {
 </script>
 
 <template>
-  <AppHeader :config="config" />
+  <div class="app-shell">
+    <aside class="desktop-sidebar" aria-label="任务导航">
+      <TaskSidebar
+        :tasks="tasks"
+        :selected-id="selectedId"
+        :connected="connected"
+        :config="config"
+        @create="openCreateDialog"
+        @select="selectTask"
+      />
+    </aside>
 
-  <el-alert
-    v-if="!connected && config"
-    id="connection-banner"
-    class="top-banner"
-    type="warning"
-    title="暂时无法连接服务，正在自动重试。未发送的输入会保留。"
-    :closable="false"
-  />
-  <el-alert
-    v-if="errorMessage"
-    id="error-banner"
-    class="top-banner"
-    type="error"
-    :title="errorMessage"
-    close-text="关闭"
-    @close="clearError"
-  />
-
-  <div class="app-layout">
-    <TaskSidebar
-      :tasks="tasks"
-      :selected-id="selectedId"
-      :connected="connected"
-      @create="openCreateDialog"
-      @select="selectTask"
-    />
-
-    <main id="main-content" class="main-content">
-      <EmptyWorkspace v-if="!currentTask" @create="openCreateDialog" />
-      <TaskWorkspace
-        v-else
+    <div class="main-column">
+      <WorkspaceTopbar
         :task="currentTask"
         :busy="busy"
+        :inspector-open="inspectorOpen"
+        @toggle-inspector="inspectorOpen = !inspectorOpen"
         @stop="stopCurrentTask"
         @continue="continueCurrentTask"
-        @steer="submitSteer"
-        @answer="submitAnswer($event.interruptId, $event.answer)"
-        @validation-error="handleValidationError"
       />
-    </main>
 
-    <TaskInspector
-      :task-id="selectedId"
-      :task="currentTask"
-      @preview="openFilePreview"
-    />
+      <el-alert
+        v-if="!connected && config"
+        id="connection-banner"
+        class="top-banner"
+        type="warning"
+        title="暂时无法连接服务，正在自动重试。未发送的输入会保留。"
+        :closable="false"
+      />
+      <el-alert
+        v-if="errorMessage"
+        id="error-banner"
+        class="top-banner"
+        type="error"
+        :title="errorMessage"
+        close-text="关闭"
+        @close="clearError"
+      />
+
+      <main id="main-content" class="main-scroll">
+        <EmptyWorkspace
+          v-if="!currentTask"
+          :demo-prompt="config?.demo_prompt ?? ''"
+          :configured="config?.configured ?? false"
+          :busy="busy"
+          @create="openCreateDialog"
+          @quick-run="handleQuickRun"
+        />
+        <TaskWorkspace
+          v-else
+          :task="currentTask"
+          :busy="busy"
+          @stop="stopCurrentTask"
+          @continue="continueCurrentTask"
+          @steer="submitSteer"
+          @answer="submitAnswer($event.interruptId, $event.answer)"
+          @validation-error="handleValidationError"
+        />
+      </main>
+    </div>
+
+    <div v-if="currentTask && inspectorOpen" class="desktop-inspector">
+      <TaskInspector
+        :task-id="selectedId"
+        :task="currentTask"
+        @preview="openFilePreview"
+      />
+    </div>
   </div>
 
   <CreateTaskDialog
@@ -127,55 +153,57 @@ function handleValidationError(message: string) {
 </template>
 
 <style scoped>
+.app-shell {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--agentos-bg);
+}
+
+.desktop-sidebar {
+  width: 248px;
+  flex: 0 0 248px;
+  border-right: 1px solid var(--agentos-line);
+  height: 100%;
+  overflow: hidden;
+}
+
+.main-column {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--agentos-bg);
+}
+
 .top-banner {
+  flex: none;
   border-radius: 0;
 }
 
-.app-layout {
-  display: grid;
-  grid-template-columns: 238px minmax(380px, 1fr) 324px;
-  min-height: calc(100vh - 70px);
-  max-width: 1800px;
-  margin: auto;
+.main-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 28px 36px;
+  scrollbar-width: thin;
+  scrollbar-color: #c5d1dc transparent;
 }
 
-.main-content {
-  min-width: 0;
-  padding: 32px 34px 38px;
-  background: var(--agentos-panel);
+.desktop-inspector {
+  width: 340px;
+  flex: 0 0 340px;
+  height: 100%;
+  overflow-y: auto;
+  border-left: 1px solid var(--agentos-line);
+  background: var(--agentos-surface-alt);
 }
 
-@media (min-width: 1500px) {
-  .main-content {
-    padding-left: 52px;
-    padding-right: 52px;
-  }
-}
-
-@media (max-width: 1150px) {
-  .app-layout {
-    grid-template-columns: 210px minmax(350px, 1fr) 270px;
-  }
-
-  .main-content {
-    padding: 27px 23px;
-  }
-}
-
-@media (max-width: 950px) {
-  .app-layout {
-    grid-template-columns: 210px minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 620px) {
-  .app-layout {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .main-content {
-    padding: 25px 18px;
+@media (max-width: 1180px) {
+  .desktop-inspector {
+    width: 300px;
+    flex-basis: 300px;
   }
 }
 </style>

@@ -1,40 +1,77 @@
 :root {
-  --agentos-accent: #215bba;
-  --agentos-text: #203248;
-  --agentos-muted: #627389;
-  --agentos-bg: #f2f5f8;
-  --agentos-panel: #ffffff;
-  --agentos-line: #dce3ed;
-  --agentos-soft: #edf3fc;
+  --agentos-accent: #1c5374;
+  --agentos-accent-hover: #15405a;
+  --agentos-accent-soft: #eaf2f7;
+  --agentos-ink: #1e3142;
+  --agentos-muted: #5d7082;
+  --agentos-subtle: #8696a6;
+  --agentos-bg: #ffffff;
+  --agentos-surface: #f5f7f9;
+  --agentos-surface-alt: #fafbfc;
+  --agentos-line: #e2e8ef;
+  --agentos-line-strong: #c8d4e0;
 
-  --el-color-primary: #215bba;
-  --el-color-primary-light-3: #4e7ecc;
-  --el-color-primary-light-5: #7ea1dc;
-  --el-color-primary-light-7: #aec5ec;
-  --el-color-primary-light-8: #c7d8f3;
-  --el-color-primary-light-9: #edf3fc;
-  --el-color-primary-dark-2: #194793;
-  --el-text-color-primary: #203248;
-  --el-text-color-secondary: #627389;
-  --el-border-color: #dce3ed;
-  --el-bg-color-page: #f2f5f8;
-  --el-border-radius-base: 6px;
+  --el-color-primary: #1c5374;
+  --el-color-primary-light-3: #4b7893;
+  --el-color-primary-light-5: #789bb0;
+  --el-color-primary-light-7: #a7becd;
+  --el-color-primary-light-8: #c4d4df;
+  --el-color-primary-light-9: #eaf2f7;
+  --el-color-primary-dark-2: #15405a;
+  --el-text-color-primary: #1e3142;
+  --el-text-color-regular: #324658;
+  --el-text-color-secondary: #5d7082;
+  --el-border-color: #e2e8ef;
+  --el-border-color-light: #edf1f5;
+  --el-bg-color-page: #f5f7f9;
+  --el-border-radius-base: 8px;
 }
 
 * {
   box-sizing: border-box;
 }
 
-body {
+html,
+body,
+#app {
+  height: 100%;
   margin: 0;
-  font-family: "Segoe UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+}
+
+body {
+  font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
   font-size: 14px;
   line-height: 1.65;
-  color: var(--agentos-text);
+  color: var(--agentos-ink);
   background: var(--agentos-bg);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: #d5e7f2;
+  color: #133449;
+}
+
+:focus-visible {
+  outline: 2px solid #2b749e;
+  outline-offset: 2px;
 }
 
 .muted {
   color: var(--agentos-muted);
   font-size: 12px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }

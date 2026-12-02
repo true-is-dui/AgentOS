@@ -1,133 +1,220 @@
 <script setup lang="ts">
 import { Plus } from "@element-plus/icons-vue";
-import type { TaskSummary } from "@/types/api";
-import { STATUS_NAMES, STATUS_TAG_TYPES, formatTime } from "@/utils/format";
+import type { AppConfig, TaskStatus, TaskSummary } from "@/types/api";
+import { STATUS_NAMES, formatTime } from "@/utils/format";
 
 defineProps<{
   tasks: TaskSummary[];
   selectedId: string | null;
   connected: boolean;
+  config: AppConfig | null;
 }>();
 
 const emit = defineEmits<{
   create: [];
   select: [taskId: string];
 }>();
+
+function dotClass(status: TaskStatus): string {
+  return `dot-${status}`;
+}
 </script>
 
 <template>
-  <aside class="task-sidebar" aria-label="任务导航">
-    <div class="sidebar-heading">
-      <h2>任务</h2>
-      <el-button
-        id="new-task"
-        type="primary"
-        size="small"
-        :icon="Plus"
-        @click="emit('create')"
-      >
-        新建任务
-      </el-button>
+  <div class="sidebar-shell">
+    <a class="brand" href="/" aria-label="AgentOS 首页">
+      <span class="brand-mark" aria-hidden="true">A</span>
+      <span class="brand-copy">
+        <strong>AgentOS</strong>
+        <small>可控运行台</small>
+      </span>
+    </a>
+
+    <el-button
+      id="new-task"
+      class="new-task-btn"
+      :icon="Plus"
+      @click="emit('create')"
+    >
+      新建任务
+    </el-button>
+
+    <div class="section-heading">
+      <span>任务列表</span>
+      <span v-if="tasks.length" class="section-count tabular-nums">{{ tasks.length }}</span>
     </div>
 
-    <p class="sidebar-note">每个新任务使用独立的初始资料副本。</p>
-
     <nav id="task-list" class="task-list" aria-label="任务列表">
-      <p v-if="!tasks.length" class="muted empty-hint">
-        还没有任务，创建一个开始演示。
+      <p v-if="!tasks.length" class="empty-hint">
+        还没有任务记录，点击上方按钮或右侧示例即可开始。
       </p>
+
       <button
         v-for="task in tasks"
         :key="task.id"
         type="button"
         class="task-item"
-        :class="{ selected: task.id === selectedId }"
+        :class="{ active: task.id === selectedId }"
         :aria-current="task.id === selectedId ? 'true' : 'false'"
         @click="emit('select', task.id)"
       >
         <span class="task-item-title">{{ task.goal }}</span>
         <span class="task-item-meta">
-          <el-tag
-            size="small"
-            effect="light"
-            :type="STATUS_TAG_TYPES[task.status] ?? 'info'"
-          >
-            {{ STATUS_NAMES[task.status] ?? task.status }}
-          </el-tag>
-          <time>{{ formatTime(task.created_at, true) }}</time>
+          <span class="task-status-inline">
+            <span class="status-dot" :class="dotClass(task.status)" aria-hidden="true" />
+            <span>{{ STATUS_NAMES[task.status] ?? task.status }}</span>
+          </span>
+          <time class="tabular-nums">{{ formatTime(task.created_at, true) }}</time>
         </span>
       </button>
     </nav>
 
-    <div class="sidebar-footer">
-      <span class="connection-dot" :class="{ online: connected }" aria-hidden="true" />
-      <span id="connection-label">{{ connected ? "服务已连接" : "连接中断" }}</span>
-      <a href="/docs" target="_blank" rel="noopener">API 文档</a>
-    </div>
-  </aside>
+    <footer class="sidebar-footer">
+      <div class="footer-status">
+        <span class="conn-dot" :class="{ online: connected }" aria-hidden="true" />
+        <span id="connection-label">{{ connected ? "服务已连接" : "连接中断" }}</span>
+        <a href="/docs" target="_blank" rel="noopener">API 文档</a>
+      </div>
+      <div
+        id="model-label"
+        class="footer-model"
+        :title="
+          config?.configured
+            ? `当前模型：${config.model}`
+            : '请配置服务端 DeepSeek API 密钥后创建任务。'
+        "
+      >
+        {{
+          !config
+            ? "正在读取模型配置…"
+            : config.configured
+              ? `模型：${config.model}`
+              : "未配置模型密钥"
+        }}
+      </div>
+    </footer>
+  </div>
 </template>
 
 <style scoped>
-.task-sidebar {
-  padding: 25px 17px 18px;
-  border-right: 1px solid var(--agentos-line);
+.sidebar-shell {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  background: #f7f9fc;
+  height: 100%;
+  padding: 18px 14px 14px;
+  background: var(--agentos-surface);
 }
 
-.sidebar-heading {
+.brand {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  padding: 2px 6px;
+  margin-bottom: 18px;
+  color: var(--agentos-ink);
+  text-decoration: none;
 }
 
-.sidebar-heading h2 {
-  margin: 0;
+.brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: #dcebf3;
+  color: var(--agentos-accent);
+  font-size: 15px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.brand-copy {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand-copy strong {
   font-size: 16px;
-  font-weight: 650;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
-.sidebar-note {
-  margin: 0;
-  font-size: 12px;
+.brand-copy small {
+  font-size: 11.5px;
   color: var(--agentos-muted);
-  padding: 0 4px;
 }
 
-.empty-hint {
-  margin: 0;
-  padding: 0 4px;
+.new-task-btn {
+  width: 100%;
+  height: 40px;
+  justify-content: flex-start;
+  padding: 0 14px;
+  border-color: var(--agentos-line-strong);
+  color: var(--agentos-accent);
+  font-weight: 600;
+  background: #ffffff;
+}
+
+.new-task-btn:hover {
+  border-color: var(--agentos-accent);
+  background: var(--agentos-accent-soft);
+  color: var(--agentos-accent);
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 20px 6px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--agentos-muted);
+}
+
+.section-count {
+  font-size: 11px;
+  color: var(--agentos-subtle);
 }
 
 .task-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #c5d1dc transparent;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 3px;
+}
+
+.empty-hint {
+  margin: 8px 6px;
+  font-size: 12.5px;
+  color: var(--agentos-subtle);
+  line-height: 1.6;
 }
 
 .task-item {
   width: 100%;
-  padding: 13px 12px;
+  padding: 9px 10px;
   text-align: left;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: 7px;
   background: transparent;
   color: inherit;
   cursor: pointer;
   font: inherit;
+  transition: background-color 0.14s ease;
 }
 
 .task-item:hover {
-  background: #eef3f9;
+  background: #e9eff4;
 }
 
-.task-item.selected {
-  background: #e8effb;
-  border-color: #cadbf4;
-  box-shadow: inset 3px 0 var(--agentos-accent);
+.task-item.active {
+  background: #dfeaf2;
 }
 
 .task-item-title {
@@ -135,85 +222,101 @@ const emit = defineEmits<{
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-weight: 550;
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.45;
+  color: var(--agentos-ink);
   overflow-wrap: anywhere;
+}
+
+.task-item.active .task-item-title {
+  font-weight: 600;
+  color: #143c54;
 }
 
 .task-item-meta {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 8px;
-  gap: 5px;
+  gap: 6px;
+  margin-top: 5px;
   font-size: 11px;
   color: var(--agentos-muted);
+}
+
+.task-status-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8a99a8;
+  flex-shrink: 0;
+}
+
+.dot-running {
+  background: #1c6da1;
+}
+
+.dot-stopping,
+.dot-waiting {
+  background: #c5821c;
+}
+
+.dot-completed {
+  background: #2f7d5d;
+}
+
+.dot-failed {
+  background: #b94a48;
 }
 
 .sidebar-footer {
+  margin-top: 12px;
+  padding: 12px 6px 0;
+  border-top: 1px solid var(--agentos-line);
+  font-size: 11.5px;
+  color: var(--agentos-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.footer-status {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: auto;
-  padding: 25px 4px 0;
-  font-size: 11px;
-  color: var(--agentos-muted);
 }
 
-.sidebar-footer a {
+.footer-status a {
   margin-left: auto;
   color: var(--agentos-accent);
   text-decoration: none;
 }
 
-.sidebar-footer a:hover {
+.footer-status a:hover {
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.connection-dot {
+.conn-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #7b8b9d;
+  background: #9aa8b6;
 }
 
-.connection-dot.online {
-  background: #3e876b;
+.conn-dot.online {
+  background: #2f7d5d;
 }
 
-@media (max-width: 950px) {
-  .task-sidebar {
-    grid-row: 1 / 3;
-  }
-}
-
-@media (max-width: 620px) {
-  .task-sidebar {
-    padding: 17px;
-    border-right: 0;
-    border-bottom: 1px solid var(--agentos-line);
-    gap: 10px;
-  }
-
-  .sidebar-note,
-  .sidebar-footer {
-    display: none;
-  }
-
-  .task-list {
-    flex-direction: row;
-    overflow-x: auto;
-    padding-bottom: 3px;
-  }
-
-  .task-item {
-    min-width: 200px;
-    width: 200px;
-  }
-
-  .task-item-title {
-    -webkit-line-clamp: 1;
-  }
+.footer-model {
+  color: var(--agentos-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>
