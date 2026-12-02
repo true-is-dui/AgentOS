@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { Close } from "@element-plus/icons-vue";
 import { taskFileUrl } from "@/api/client";
 import type { TaskDetail, WorkspaceFile } from "@/types/api";
 import {
@@ -10,6 +11,8 @@ import {
   isTextFile,
 } from "@/utils/format";
 
+type InspectorTab = "files" | "events";
+
 const props = defineProps<{
   taskId: string | null;
   task: TaskDetail | null;
@@ -17,8 +20,10 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   preview: [file: WorkspaceFile];
+  close: [];
 }>();
 
+const activeTab = ref<InspectorTab>("files");
 const expandedEventIds = ref<Set<number>>(new Set());
 
 watch(
@@ -36,6 +41,11 @@ const sortedFiles = computed(() => {
       a.path.localeCompare(b.path),
   );
 });
+
+const tabOptions = computed(() => [
+  { label: `文件 (${sortedFiles.value.length})`, value: "files" },
+  { label: `执行记录 (${props.task?.events.length ?? 0})`, value: "events" },
+]);
 
 const metricRows = computed(() => {
   const metrics = props.task?.metrics;
@@ -55,6 +65,10 @@ const recentEvents = computed(() => {
 function fileKindLabel(filePath: string): string {
   const ext = fileExtension(filePath);
   return ext && ext.length < 5 ? ext.toUpperCase() : "FILE";
+}
+
+function isReportFile(filePath: string): boolean {
+  return filePath.startsWith("reports/");
 }
 
 function eventTitle(kind: string, data: Record<string, unknown>): string {
@@ -77,18 +91,33 @@ function toggleEvent(eventId: number, event: Event) {
 </script>
 
 <template>
-  <aside id="inspector" class="inspector" aria-label="任务结果与执行记录">
-    <section class="files-section">
-      <div class="section-title">
-        <h2>工作区文件</h2>
-        <span id="file-count" class="count">{{ sortedFiles.length }}</span>
-      </div>
-      <p class="muted inspector-note">选择文本文件预览，或打开生成的报告。</p>
+  <aside id="inspector" class="inspector-shell" aria-label="工作区与执行记录">
+    <div class="inspector-header">
+      <h2>工作区与记录</h2>
+      <el-button
+        text
+        size="small"
+        :icon="Close"
+        aria-label="收起工作区面板"
+        @click="emit('close')"
+      />
+    </div>
 
+    <div class="inspector-tabs">
+      <el-segmented v-model="activeTab" :options="tabOptions" block />
+    </div>
+
+    <div v-show="activeTab === 'files'" class="inspector-body">
+      <p class="tab-note">点击文本文件在线预览，PDF 或其他产物可直接在新标签页打开。</p>
       <div id="file-list" class="file-list">
-        <p v-if="!task" class="muted empty-text">创建任务后查看资料与结果。</p>
-        <p v-else-if="!sortedFiles.length" class="muted empty-text">工作区暂无文件。</p>
-        <div v-for="file in sortedFiles" :key="file.path" class="file-row">
+        <p v-if="!task" class="empty-text">创建任务后查看资料与结果。</p>
+        <p v-else-if="!sortedFiles.length" class="empty-text">工作区暂无文件。</p>
+        <div
+          v-for="file in sortedFiles"
+          :key="file.path"
+          class="file-row"
+          :class="{ report: isReportFile(file.path) }"
+        >
           <span class="file-kind">{{ fileKindLabel(file.path) }}</span>
           <button
             v-if="isTextFile(file.path)"
@@ -107,106 +136,103 @@ function toggleEvent(eventId: number, event: Event) {
           >
             {{ file.path }}
           </a>
-          <span class="file-size">{{ formatSize(file.size) }}</span>
+          <span class="file-size tabular-nums">{{ formatSize(file.size) }}</span>
         </div>
       </div>
-    </section>
+    </div>
 
-    <section class="usage-section">
-      <h2>本次运行用量</h2>
-      <dl id="metrics" class="metrics">
-        <div v-for="row in metricRows" :key="row.label">
+    <div v-show="activeTab === 'events'" class="inspector-body">
+      <dl id="metrics" class="metrics-grid">
+        <div v-for="row in metricRows" :key="row.label" class="metric-cell">
           <dt>{{ row.label }}</dt>
-          <dd>{{ task ? row.value : "—" }}</dd>
+          <dd class="tabular-nums">{{ task ? row.value : "—" }}</dd>
         </div>
       </dl>
-    </section>
-
-    <section class="events-section">
-      <div class="section-title">
-        <h2>执行记录</h2>
-        <span id="event-count" class="count">{{ task?.events.length ?? 0 }}</span>
-      </div>
-      <p class="muted inspector-note">最新事件显示在前，可展开查看详情。</p>
 
       <div id="event-list" class="event-list">
-        <p v-if="!recentEvents.length" class="muted empty-text">运行事件将显示在这里。</p>
+        <p v-if="!recentEvents.length" class="empty-text">运行事件将显示在这里。</p>
         <details
           v-for="event in recentEvents"
           :key="event.id"
-          class="event"
+          class="event-row"
           :open="expandedEventIds.has(event.id)"
           @toggle="toggleEvent(event.id, $event)"
         >
           <summary>
             <span class="event-title">{{ eventTitle(event.kind, event.data ?? {}) }}</span>
-            <time>{{ formatTime(event.created_at) }}</time>
+            <time class="tabular-nums">{{ formatTime(event.created_at) }}</time>
           </summary>
           <pre>{{ JSON.stringify(event.data ?? {}, null, 2) }}</pre>
         </details>
       </div>
-    </section>
+    </div>
   </aside>
 </template>
 
 <style scoped>
-.inspector {
-  border-left: 1px solid var(--agentos-line);
-  padding: 27px 21px;
-  min-width: 0;
-  background: #fafbfd;
-}
-
-.inspector section + section {
-  border-top: 1px solid var(--agentos-line);
-  margin-top: 25px;
-  padding-top: 22px;
-}
-
-.section-title {
+.inspector-shell {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 7px;
+  flex-direction: column;
+  height: 100%;
+  background: var(--agentos-surface-alt);
 }
 
-.inspector h2 {
+.inspector-header {
+  flex: none;
+  height: 60px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--agentos-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.inspector-header h2 {
   margin: 0;
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 600;
+  color: var(--agentos-ink);
 }
 
-.inspector-note {
-  margin: 0 0 15px;
-  line-height: 1.7;
+.inspector-tabs {
+  flex: none;
+  padding: 12px 16px 10px;
+  border-bottom: 1px solid var(--agentos-line);
+}
+
+.inspector-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px 20px;
+  scrollbar-width: thin;
+  scrollbar-color: #c5d1dc transparent;
+}
+
+.tab-note {
+  margin: 0 0 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--agentos-muted);
 }
 
 .empty-text {
-  margin: 0;
-}
-
-.count {
-  font-size: 11px;
-  color: var(--agentos-muted);
-  background: #e9eef5;
-  border-radius: 4px;
-  min-width: 22px;
-  padding: 0 6px;
-  text-align: center;
+  margin: 12px 0;
+  font-size: 12.5px;
+  color: var(--agentos-subtle);
 }
 
 .file-list {
-  max-height: 360px;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
 }
 
 .file-row {
   display: flex;
-  gap: 8px;
   align-items: center;
-  border-bottom: 1px solid #e9edf3;
+  gap: 8px;
   padding: 9px 0;
+  border-bottom: 1px dashed #e4ebf2;
 }
 
 .file-row:last-child {
@@ -215,160 +241,122 @@ function toggleEvent(eventId: number, event: Event) {
 
 .file-kind {
   flex-shrink: 0;
-  width: 31px;
-  padding: 3px 0;
+  width: 34px;
+  padding: 2px 0;
   text-align: center;
-  font-size: 9px;
-  color: #536d8b;
-  background: #e9eff7;
-  border-radius: 3px;
+  font-size: 10px;
   font-weight: 650;
+  color: var(--agentos-muted);
+  background: #e9eff5;
+  border-radius: 4px;
+}
+
+.file-row.report .file-kind {
+  background: #dcebf3;
+  color: var(--agentos-accent);
 }
 
 .file-link {
   min-width: 0;
-  text-align: left;
-  background: none;
-  border: 0;
-  color: #315c91;
   padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
   font: inherit;
-  font-size: 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--agentos-accent);
   overflow-wrap: anywhere;
-  line-height: 1.5;
   cursor: pointer;
   text-decoration: none;
 }
 
 .file-link:hover {
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .file-size {
   margin-left: auto;
-  color: #7c8a9d;
-  font-size: 10px;
-  white-space: nowrap;
-}
-
-.metrics {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px 10px;
-  margin: 13px 0 0;
-}
-
-.metrics dt {
-  color: var(--agentos-muted);
+  flex-shrink: 0;
   font-size: 11px;
+  color: var(--agentos-subtle);
 }
 
-.metrics dd {
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 12px;
+  border: 1px solid var(--agentos-line);
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.metric-cell dt {
+  font-size: 11px;
+  color: var(--agentos-muted);
+}
+
+.metric-cell dd {
   margin: 2px 0 0;
-  font-size: 17px;
-  font-weight: 550;
-  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--agentos-ink);
 }
 
 .event-list {
-  max-height: 600px;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
 }
 
-.event {
-  padding: 9px 0 10px 12px;
-  border-left: 1px solid #cfdcec;
-  position: relative;
+.event-row {
+  padding: 9px 0;
+  border-bottom: 1px dashed #e4ebf2;
 }
 
-.event::before {
-  content: "";
-  position: absolute;
-  left: -3px;
-  top: 17px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #8fa9ca;
+.event-row:last-child {
+  border-bottom: 0;
 }
 
-.event summary {
+.event-row summary {
   cursor: pointer;
   list-style: none;
-  font-size: 12px;
-  line-height: 1.6;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--agentos-ink);
 }
 
-.event summary::-webkit-details-marker {
+.event-row summary::-webkit-details-marker {
   display: none;
 }
 
 .event-title {
-  display: block;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.event time {
-  display: block;
-  color: #7c8a9b;
-  font-size: 10px;
-  margin-top: 2px;
+.event-row time {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--agentos-subtle);
 }
 
-.event pre {
-  font: 11px / 1.65 "Cascadia Code", Consolas, monospace;
+.event-row pre {
+  margin: 8px 0 2px;
+  padding: 9px 10px;
+  border-radius: 6px;
+  background: #eef3f7;
+  color: #4b5f73;
+  font: 11px / 1.6 "Cascadia Code", Consolas, monospace;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  background: #eef2f7;
-  padding: 9px;
-  border-radius: 4px;
-  max-height: 230px;
+  max-height: 220px;
   overflow-y: auto;
-}
-
-@media (max-width: 1150px) {
-  .inspector {
-    padding: 25px 16px;
-  }
-}
-
-@media (max-width: 950px) {
-  .inspector {
-    grid-column: 2;
-    border-left: 0;
-    border-top: 1px solid var(--agentos-line);
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 24px;
-  }
-
-  .inspector section + section {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: 0;
-  }
-
-  .inspector .events-section {
-    grid-column: 1 / -1;
-    border-top: 1px solid var(--agentos-line);
-    padding-top: 22px;
-  }
-
-  .event-list {
-    max-height: 300px;
-  }
-}
-
-@media (max-width: 620px) {
-  .inspector {
-    display: block;
-    padding: 24px 18px;
-  }
-
-  .inspector section + section {
-    margin-top: 24px;
-    padding-top: 20px;
-    border-top: 1px solid var(--agentos-line);
-  }
 }
 </style>

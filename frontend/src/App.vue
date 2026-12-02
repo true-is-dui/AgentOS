@@ -131,6 +131,7 @@ function handleValidationError(message: string) {
         :task-id="selectedId"
         :task="currentTask"
         @preview="openFilePreview"
+        @close="inspectorOpen = false"
       />
     </div>
   </div>
@@ -200,7 +201,7 @@ function handleValidationError(message: string) {
   width: 340px;
   flex: 0 0 340px;
   height: 100%;
-  overflow-y: auto;
+  overflow: hidden;
   border-left: 1px solid var(--agentos-line);
   background: var(--agentos-surface-alt);
 }
