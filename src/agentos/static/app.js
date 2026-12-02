@@ -183,7 +183,7 @@ function renderFiles(files) {
   $("file-list").replaceChildren();
   if (!files.length) $("file-list").append(element("p", "muted", "工作区暂无文件。"));
   const taskId = state.selected;
-  for (const file of files) {
+  for (const file of [...files].sort((a, b) => Number(b.path.startsWith("reports/")) - Number(a.path.startsWith("reports/")) || a.path.localeCompare(b.path))) {
     const extension = file.path.split(".").pop().toLowerCase();
     const row = element("div", "file-row");
     const isText = ["md", "txt", "json", "toml", "yaml", "yml", "csv", "py", "js", "log", "ini", "cfg"].includes(extension);

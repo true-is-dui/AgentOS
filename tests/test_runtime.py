@@ -173,3 +173,122 @@ async def test_stopped_task_survives_restart(tmp_path):
         await service.continue_task(task_id)
         done = await settled(service, task_id)
         assert done["status"] == "completed", done["error"]
+
+
+async def test_question_blocks_other_tools_in_same_batch_and_preserves_answer_with_steer(tmp_path):
+    question = {
+        "question": "清理哪些文件？",
+        "options": ["仅 tmp", "保留全部"],
+        "recommended": "仅 tmp",
+    }
+    batch = AIMessage(
+        content="",
+        tool_calls=[
+            {"name": "ask_user", "args": question, "id": "question"},
+            {
+                "name": "move_file",
+                "args": {"source": "tmp/debug.log", "destination": ".trash/debug.log"},
+                "id": "premature",
+            },
+        ],
+    )
+    model = ScriptedModel(responses=[batch, AIMessage(content="已保留文件")])
+    async with service_at(tmp_path, model) as service:
+        task_id = (await service.create("清理文件"))["id"]
+        waiting = await settled(service, task_id)
+        assert waiting["status"] == "waiting", waiting["error"]
+        assert service.workspace(task_id).path("tmp/debug.log").exists()
+        service.store.add_steer(task_id, "保留归档目录")
+        await service.continue_task(task_id, "保留全部", waiting["question"]["interrupt_id"])
+        done = await settled(service, task_id)
+        assert done["status"] == "completed", done["error"]
+        assert any(m.type == "tool" and m.content == "保留全部" for m in model.seen[-1])
+        assert "保留归档目录" in str(model.seen[-1])
+        assert not done["operations"]
+
+
+@pytest.mark.parametrize("stop", [False, True])
+async def test_steer_arriving_during_final_checkpoint_read_is_not_lost(tmp_path, stop):
+    model = ScriptedModel(responses=[AIMessage(content="完成"), AIMessage(content="已补充")])
+    async with service_at(tmp_path, model) as service:
+        task_id = (await service.create("整理"))["id"]
+        graph = service.graph(task_id)
+        original = graph.aget_state
+        injected = False
+
+        async def inject_at_completion(config, **kwargs):
+            nonlocal injected
+            snapshot = await original(config, **kwargs)
+            if not injected:
+                injected = True
+                service.store.add_steer(task_id, "新增依赖分析")
+                if stop:
+                    service.store.stop(task_id)
+            return snapshot
+
+        graph.aget_state = inject_at_completion
+        done = await settled(service, task_id)
+        if stop:
+            assert done["status"] == "stopped"
+            await service.continue_task(task_id)
+            done = await settled(service, task_id)
+        assert done["status"] == "completed", done["error"]
+        assert "新增依赖分析" in str(model.seen[-1])
+        assert done["steers"][0]["applied_at"]
+
+
+async def test_restart_after_move_before_tool_checkpoint_reuses_operation(tmp_path):
+    moved = asyncio.Event()
+
+    def delayed_tools(workspace):
+        tools = create_tools(workspace)
+        move = next(t for t in tools if t.name == "move_file")
+        original = move.coroutine
+
+        async def delay_after_commit(**kwargs):
+            result = await original(**kwargs)
+            moved.set()
+            await asyncio.Event().wait()
+            return result
+
+        move.coroutine = delay_after_commit
+        return tools
+
+    first = ScriptedModel(
+        responses=[
+            call(
+                "move_file",
+                {
+                    "source": "tmp/debug.log",
+                    "destination": ".trash/debug.log",
+                },
+            )
+        ]
+    )
+    async with service_at(tmp_path, first, delayed_tools) as service:
+        task_id = (await service.create("清理指定临时文件"))["id"]
+        await asyncio.wait_for(moved.wait(), 5)
+        assert service.store.operations(task_id)[0]["status"] == "completed"
+    async with service_at(
+        tmp_path, ScriptedModel(responses=[AIMessage(content="完成")])
+    ) as service:
+        await service.continue_task(task_id)
+        done = await settled(service, task_id)
+        assert done["status"] == "completed", done["error"]
+        assert len(done["operations"]) == 1
+        assert any(e["kind"] == "operation_reused" for e in done["events"])
+
+
+async def test_failed_model_call_can_retry_from_checkpoint(tmp_path):
+    async def fail(messages):
+        raise ConnectionError("模型连接失败")
+
+    model = ScriptedModel(responses=[fail, AIMessage(content="恢复完成")])
+    async with service_at(tmp_path, model) as service:
+        task_id = (await service.create("整理"))["id"]
+        failed = await settled(service, task_id)
+        assert failed["status"] == "failed"
+        assert "模型连接失败" in failed["error"]
+        await service.continue_task(task_id)
+        done = await settled(service, task_id)
+        assert done["status"] == "completed", done["error"]

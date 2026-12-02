@@ -24,6 +24,8 @@ SYSTEM_PROMPT = """你是项目资料整理助手，使用工具完成真实文�
 逐步执行工具，每次优先一个文件操作。收到追加要求后，调整尚未执行的工作。
 报告使用 write_file 写入 reports/ 下的 Markdown，再用 render_pdf 生成同名 PDF。
 内容必须来自实际读取资料，依赖分析要先读取依赖清单。不要把过时资料当作当前规格。
+区分资料事实、推断和建议。Python 标准库（如 sqlite3）无需列入安装依赖；
+仅凭依赖清单未列出某框架，不能断言系统缺少对应能力或必须引入该框架。
 最后简洁说明完成的整理和报告路径，不得声称完成未成功的操作。
 """
 
@@ -98,6 +100,13 @@ class ControlMiddleware(AgentMiddleware):
     async def awrap_tool_call(self, request, handler):
         async with self.tool_lock:
             call = request.tool_call
+            batch = request.state["messages"][-1].tool_calls
+            if call["name"] != "ask_user" and any(t["name"] == "ask_user" for t in batch):
+                return ToolMessage(
+                    content="本轮包含待确认问题，其他操作尚未执行。收到答案后请重新决策。",
+                    tool_call_id=call["id"],
+                    name=call["name"],
+                )
             # AskUser owns its interrupt slot; mixing a conditional Stop interrupt
             # into that node would shift resume values when LangGraph replays it.
             if call["name"] != "ask_user":
@@ -219,16 +228,26 @@ class RunService:
     async def _run(self, task_id: str, value):
         try:
             graph = self.graph(task_id)
-            await graph.ainvoke(value, self.config(task_id))
-            state = await graph.aget_state(self.config(task_id))
-            if state.interrupts:
-                waiting = any(i.value.get("kind") == "ask_user" for i in state.interrupts)
-                if waiting:
-                    self.store.clear_stop(task_id)
-                self.store.transition(task_id, Status.WAITING if waiting else Status.STOPPED)
-            else:
+            while True:
+                await graph.ainvoke(value, self.config(task_id))
+                state = await graph.aget_state(self.config(task_id))
+                if state.interrupts:
+                    waiting = any(i.value.get("kind") == "ask_user" for i in state.interrupts)
+                    if waiting:
+                        self.store.clear_stop(task_id)
+                    self.store.transition(task_id, Status.WAITING if waiting else Status.STOPPED)
+                    break
+                if self.store.task(task_id)["stop_requested"]:
+                    self.store.transition(task_id, Status.STOPPED)
+                    break
+                if self._pending(task_id, state):
+                    # A request can arrive after the last graph node but before the
+                    # final checkpoint read. Start another turn on the same thread.
+                    value = {"messages": []}
+                    continue
                 self.store.clear_stop(task_id)
                 self.store.transition(task_id, Status.COMPLETED)
+                break
         except asyncio.CancelledError:
             self.store.transition(task_id, Status.STOPPED)
             raise
@@ -240,6 +259,10 @@ class RunService:
                 else str(exc)
             )
             self.store.transition(task_id, Status.FAILED, error=error[:2000])
+
+    def _pending(self, task_id, state):
+        applied = state.values.get("applied_steers", [])
+        return any(s["id"] not in applied for s in self.store.steers(task_id))
 
     async def continue_task(self, task_id: str, answer=None, interrupt_id=None):
         async with self.command_lock:
@@ -268,6 +291,8 @@ class RunService:
             else:
                 # A process restart during an operation does not consume a Stop resume.
                 self.store.clear_stop(task_id)
+                if not state.next and self._pending(task_id, state):
+                    value = {"messages": []}
             self.store.transition(task_id, Status.RUNNING)
             self._launch(task_id, value)
 

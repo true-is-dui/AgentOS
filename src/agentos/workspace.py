@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 import markdown
+import nh3
 from weasyprint import HTML
 
 from agentos.domain import Conflict
@@ -179,10 +180,37 @@ class Workspace:
 
     @staticmethod
     def render(source: str) -> bytes:
-        # Disable raw HTML, including images and CSS injected by source documents.
-        import html
-
-        body = markdown.markdown(html.escape(source), extensions=["tables", "fenced_code"])
+        body = nh3.clean(
+            markdown.markdown(source, extensions=["tables", "fenced_code"]),
+            tags={
+                "p",
+                "h1",
+                "h2",
+                "h3",
+                "h4",
+                "h5",
+                "h6",
+                "ul",
+                "ol",
+                "li",
+                "strong",
+                "em",
+                "code",
+                "pre",
+                "blockquote",
+                "table",
+                "thead",
+                "tbody",
+                "tr",
+                "th",
+                "td",
+                "hr",
+                "br",
+                "a",
+            },
+            attributes={"a": {"href"}},
+            url_schemes={"http", "https"},
+        )
         document = (
             """<!doctype html><html lang="zh"><meta charset="utf-8"><style>
             @page { size: A4; margin: 20mm; @bottom-center { content: counter(page); } }
@@ -191,6 +219,8 @@ class Workspace:
             h1,h2,h3 { break-after: avoid; } p,li { overflow-wrap: anywhere; }
             pre { white-space: pre-wrap; font-size: 9pt; } table { border-collapse: collapse; }
             td,th { border-bottom: 1px solid #aaa; padding: 6px; text-align: left; }
+            tr { break-inside: avoid; } thead { display: table-header-group; }
+            blockquote { border-left: 2px solid #aaa; margin-left: 0; padding-left: 12px; }
         </style>"""
             + body
             + "</html>"

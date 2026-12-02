@@ -1,0 +1,38 @@
+import time
+
+from conftest import ScriptedModel
+from fastapi.testclient import TestClient
+from langchain_core.messages import AIMessage
+
+from agentos.api import create_app
+from agentos.config import Settings
+
+
+def test_api_validation_task_creation_and_file_isolation(tmp_path):
+    settings = Settings(data_dir=tmp_path, _env_file=None)
+    app = create_app(settings, lambda: ScriptedModel(responses=[AIMessage(content="完成")]))
+    with TestClient(app) as client:
+        assert client.post("/api/tasks", json={"goal": "  "}).status_code == 422
+        response = client.post("/api/tasks", json={"goal": "明确任务"})
+        assert response.status_code == 201
+        task_id = response.json()["id"]
+        for _ in range(100):
+            detail = client.get(f"/api/tasks/{task_id}").json()
+            if detail["status"] == "completed":
+                break
+            time.sleep(0.01)
+        assert detail["status"] == "completed"
+        assert client.get(f"/api/tasks/{task_id}/files/README.md").status_code == 200
+        assert client.get(f"/api/tasks/{task_id}/files/%2e%2e%2fsecret").status_code == 400
+        assert client.get("/api/tasks/unknown").status_code == 404
+        assert client.post(f"/api/tasks/{task_id}/continue").status_code == 409
+        assert client.post(f"/api/tasks/{task_id}/stop").status_code == 409
+        assert client.post(f"/api/tasks/{task_id}/steer", json={"text": "新增"}).status_code == 409
+
+
+def test_unconfigured_model_has_actionable_error(tmp_path):
+    with TestClient(create_app(Settings(data_dir=tmp_path, _env_file=None))) as client:
+        response = client.post("/api/tasks", json={"goal": "测试"})
+        assert response.status_code == 409
+        assert "密钥" in response.json()["detail"]
+        assert client.get("/api/tasks").json() == []
