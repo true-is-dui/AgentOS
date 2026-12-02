@@ -1,8 +1,31 @@
+# 本地环境与凭据
 .venv/
 .env
-data/
+.env.*
+!.env.example
+
+# IDE 与操作系统生成文件
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Python 缓存与构建产物
 __pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+/dist/
+
+# 检查、测试与覆盖率产物
 .pytest_cache/
 .ruff_cache/
-*.egg-info/
-test-results/
+.coverage
+.coverage.*
+/htmlcov/
+/coverage.xml
+/test-results/
+
+# 任务数据库与隔离工作区
+/data/
