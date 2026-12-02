@@ -4,7 +4,7 @@
 
 ## 技术选择
 
-采用单进程 FastAPI 应用，静态 Web 界面与 API 同源部署。Python 3.13，依赖由 uv.lock 锁定。LangChain `create_agent` 提供模型与工具循环，其底层 LangGraph 使用 SQLite checkpointer。DeepSeek 通过兼容 OpenAI 的 Chat Completions 接口接入；模型名称由配置指定，关闭 thinking 简化工具消息兼容。
+采用单进程 FastAPI 应用，静态 Web 界面与 API 同源部署。前端源码在 `frontend/` 中基于 Vue 3、TypeScript、Vite 与 Element Plus 构建，产物输出至后端静态目录。Python 3.13，依赖由 uv.lock 锁定。LangChain `create_agent` 提供模型与工具循环，其底层 LangGraph 使用 SQLite checkpointer。DeepSeek 通过兼容 OpenAI 的 Chat Completions 接口接入；模型名称由配置指定，关闭 thinking 简化工具消息兼容。
 
 | 能力 | 复用组件 | 项目负责的边界 |
 | --- | --- | --- |
@@ -13,7 +13,7 @@
 | HTTP 与输入验证 | FastAPI、Pydantic | 创建、查询、停止、继续、追加要求、回答 |
 | 文件与检索 | Python pathlib、shutil、ripgrep | 工作区限制、操作记录与恢复核对 |
 | 报告生成 | Python Markdown、nh3、WeasyPrint | HTML 清理、受控输出路径、排版与文件记录 |
-| 界面 | 原生 HTML/CSS/JavaScript | 任务操作、对话与问题、事件、文件预览 |
+| 界面 | Vue 3、TypeScript、Vite、Element Plus | 任务操作、对话与问题、事件、文件预览 |
 
 查询官方文档确认：[LangChain middleware](https://docs.langchain.com/oss/python/langchain/middleware/custom) 可在模型和工具调用前后扩展行为；[LangGraph interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts) 使用检查点与恢复值暂停并重放节点；[checkpointers](https://docs.langchain.com/oss/python/langgraph/persistence) 保存线程执行状态；[DeepSeek 工具调用](https://api-docs.deepseek.com/guides/tool_calls/) 要求工具响应与调用 ID 一一对应。因此追加要求通过模型前置中间件注入，跳过的旧工具仍返回对应 ToolMessage。
 

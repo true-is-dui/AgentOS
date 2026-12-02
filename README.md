@@ -27,6 +27,14 @@ uv run uvicorn agentos.api:app --host 127.0.0.1 --port 8000
 
 打开 [运行操作台](http://127.0.0.1:8000)，接口定义见 [FastAPI 文档](http://127.0.0.1:8000/docs)。应用面向本机单用户使用，使用一个服务进程；同一数据目录的第二个进程会被独占锁拒绝。
 
+如需修改前端界面，在 `frontend/` 目录安装依赖并构建至后端静态目录（开发调试也可运行 Vite 并代理 `/api` 至 8000 端口）：
+
+```bash
+cd frontend
+npm install
+npm run build
+```
+
 ## 完整演示
 
 1. 点击“新建任务”，使用默认资料整理任务。系统为任务复制一份固定的演示资料。
@@ -66,6 +74,7 @@ uv run python scripts/compare.py
 ## 目录与职责
 
 ```text
+frontend/         Vue 3 + TypeScript + Element Plus 前端源码
 src/agentos/
   api.py          FastAPI 接口与应用生命周期
   runtime.py      LangChain 中间件与运行控制
@@ -73,7 +82,7 @@ src/agentos/
   workspace.py    工作区隔离与文件副作用恢复
   tools.py        文件、检索、报告和澄清工具
   demo.py         固定演示资料
-  static/         Web 操作台
+  static/         构建输出的 Web 操作台静态资源
 tests/            真实 LangGraph/SQLite 的确定性测试
 scripts/          真实模型演示与效果对照
 docs/             原始选题报告、需求、架构、验证记录
