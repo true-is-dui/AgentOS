@@ -12,14 +12,14 @@ uv sync --frozen
 cp .env.example .env
 ```
 
-在 `.env` 设置工作区外的密钥文件路径：
+在项目本地 `.env` 填写本项目使用的密钥：
 
 ```dotenv
-AGENTOS_API_KEY_FILE=/absolute/path/to/deepseek-key.txt
+AGENTOS_API_KEY=your-deepseek-api-key
 AGENTOS_MODEL=deepseek-flash
 ```
 
-密钥文件可为纯密钥或 `main: sk-...` 格式。也可以通过 `AGENTOS_API_KEY` 环境变量提供密钥。`.env`、数据库、任务工作区和验证输出均被 Git 忽略。
+也可以通过 `AGENTOS_API_KEY` 环境变量提供密钥。`.env`、数据库、任务工作区和验证输出均被 Git 忽略。
 
 ```bash
 uv run uvicorn agentos.api:app --host 127.0.0.1 --port 8000

@@ -173,7 +173,7 @@ class RunService:
     def _model(self):
         if not self.settings.key():
             raise Conflict(
-                "尚未配置 DeepSeek API 密钥，请设置 AGENTOS_API_KEY_FILE 或 AGENTOS_API_KEY"
+                "尚未配置 DeepSeek API 密钥，请在项目 .env 或环境变量中设置 AGENTOS_API_KEY"
             )
         return ChatOpenAI(
             model=self.settings.model,
