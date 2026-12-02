@@ -1,0 +1,35 @@
+:root {
+  --agentos-accent: #215bba;
+  --agentos-text: #203248;
+  --agentos-muted: #627389;
+  --agentos-bg: #f2f5f8;
+  --agentos-panel: #ffffff;
+  --agentos-line: #dce3ed;
+  --agentos-soft: #edf3fc;
+
+  --el-color-primary: #215bba;
+  --el-color-primary-light-3: #4e7ecc;
+  --el-color-primary-light-5: #7ea1dc;
+  --el-color-primary-light-7: #aec5ec;
+  --el-color-primary-light-8: #c7d8f3;
+  --el-color-primary-light-9: #edf3fc;
+  --el-color-primary-dark-2: #194793;
+  --el-text-color-primary: #203248;
+  --el-text-color-secondary: #627389;
+  --el-border-color: #dce3ed;
+  --el-bg-color-page: #f2f5f8;
+  --el-border-radius-base: 6px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--agentos-text);
+  background: var(--agentos-bg);
+}

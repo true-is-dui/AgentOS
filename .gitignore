@@ -29,3 +29,7 @@ __pycache__/
 
 # 任务数据库与隔离工作区
 /data/
+
+# 前端依赖与临时构建目录
+node_modules/
+frontend/dist/
