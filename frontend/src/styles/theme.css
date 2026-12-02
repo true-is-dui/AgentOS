@@ -33,3 +33,8 @@ body {
   color: var(--agentos-text);
   background: var(--agentos-bg);
 }
+
+.muted {
+  color: var(--agentos-muted);
+  font-size: 12px;
+}
