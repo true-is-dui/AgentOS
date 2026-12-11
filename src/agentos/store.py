@@ -180,11 +180,19 @@ class Store:
                 ),
             )
 
-    def update_plan(self, task_id: str, call_id: str, plan: dict):
+    def reprepare(self, task_id: str, call_id: str, plan: dict):
         with self.db:
             self.db.execute(
-                "UPDATE operations SET plan=? WHERE task_id=? AND call_id=?",
+                "UPDATE operations SET status='prepared',plan=?,result=NULL "
+                "WHERE task_id=? AND call_id=?",
                 (json.dumps(plan), task_id, call_id),
+            )
+
+    def fail_operation(self, task_id: str, call_id: str, error: str):
+        with self.db:
+            self.db.execute(
+                "UPDATE operations SET status='failed',result=? WHERE task_id=? AND call_id=?",
+                (error, task_id, call_id),
             )
 
     def finish(self, task_id: str, call_id: str, result: str):

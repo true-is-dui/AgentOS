@@ -123,3 +123,12 @@ def test_prepared_pdf_replay_accepts_fresh_render_bytes_and_still_detects_confli
     workspace.path("other.pdf").write_bytes(b"%PDF-1.4\nexternal-change")
     with pytest.raises(Conflict):
         workspace.pdf("pdf-3", "report.md", "other.pdf", data=b"%PDF-1.4\nfresh")
+
+
+def test_failed_write_marks_operation_failed_instead_of_prepared(workspace):
+    workspace.path("README.md").write_text("existing")
+    with pytest.raises(OSError):
+        workspace.write("bad-write", "README.md/sub.md", "内容")
+    operation = workspace.store.operation("test", "bad-write")
+    assert operation["status"] == "failed"
+    assert operation["result"]

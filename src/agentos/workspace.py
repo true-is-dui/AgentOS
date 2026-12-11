@@ -110,7 +110,7 @@ class Workspace:
             )
             return operation["result"]
         before, after = operation["plan"]["before"], operation["plan"]["after"]
-        if self._verify(after):
+        if operation["status"] == "prepared" and self._verify(after):
             result = json.dumps({"operation": name, "paths": list(after)}, ensure_ascii=False)
             self.store.finish(self.task_id, call_id, result)
             self.store.event(self.task_id, "operation_recovered", {"call_id": call_id})
@@ -136,15 +136,20 @@ class Workspace:
         operation = self.store.operation(self.task_id, call_id)
         if operation:
             before = operation["plan"]["before"]
-            if update_after:
-                self.store.update_plan(self.task_id, call_id, {"before": before, "after": after})
-            else:
+            if not update_after:
                 after = operation["plan"]["after"]
+            if update_after or operation["status"] == "failed":
+                self.store.reprepare(self.task_id, call_id, {"before": before, "after": after})
         else:
             self.store.prepare(
                 self.task_id, call_id, name, args, {"before": before, "after": after}
             )
-        action()
+        try:
+            action()
+        except (ValueError, OSError) as exc:
+            if self._verify(before):
+                self.store.fail_operation(self.task_id, call_id, str(exc))
+            raise
         if not self._verify(after):
             raise Conflict("文件操作结果与预期指纹不一致")
         result = json.dumps({"operation": name, "paths": list(after)}, ensure_ascii=False)
