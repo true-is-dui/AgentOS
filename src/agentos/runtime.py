@@ -102,6 +102,15 @@ class ControlMiddleware(AgentMiddleware):
             call = request.tool_call
             batch = request.state["messages"][-1].tool_calls
             if call["name"] != "ask_user" and any(t["name"] == "ask_user" for t in batch):
+                self.store.event(
+                    self.task_id,
+                    "tool_skipped",
+                    {
+                        "name": call["name"],
+                        "call_id": call["id"],
+                        "reason": "ask_user",
+                    },
+                )
                 return ToolMessage(
                     content="本轮包含待确认问题，其他操作尚未执行。收到答案后请重新决策。",
                     tool_call_id=call["id"],
@@ -118,6 +127,7 @@ class ControlMiddleware(AgentMiddleware):
                     {
                         "name": call["name"],
                         "call_id": call["id"],
+                        "reason": "steer",
                     },
                 )
                 return ToolMessage(
@@ -286,30 +296,52 @@ class RunService:
                     )
                 else:
                     value = Command(resume={i.id: True for i in state.interrupts})
-            elif not state.values:
-                value = {"messages": [HumanMessage(content=task["goal"], id="goal-" + task_id)]}
             else:
-                # A process restart during an operation does not consume a Stop resume.
+                # A process restart before an interrupt does not consume a Stop resume.
                 self.store.clear_stop(task_id)
-                if not state.next and self._pending(task_id, state):
+                if not state.values:
+                    value = {"messages": [HumanMessage(content=task["goal"], id="goal-" + task_id)]}
+                elif not state.next and self._pending(task_id, state):
                     value = {"messages": []}
             self.store.transition(task_id, Status.RUNNING)
             self._launch(task_id, value)
 
+    async def _snapshot(self, task_id: str) -> tuple[list, list, str | None]:
+        graph = self.graphs.get(task_id)
+        if graph is not None:
+            state = await graph.aget_state(self.config(task_id))
+            return (
+                list(state.interrupts),
+                list(state.values.get("messages", [])),
+                (state.config or {}).get("configurable", {}).get("checkpoint_id"),
+            )
+        checkpoint_tuple = await self.checkpointer.aget_tuple(self.config(task_id))
+        if checkpoint_tuple is None:
+            return [], [], None
+        interrupts = []
+        for _, channel, payload in checkpoint_tuple.pending_writes or ():
+            if channel == "__interrupt__":
+                items = payload if isinstance(payload, (list, tuple)) else (payload,)
+                interrupts.extend(items)
+        messages = list(checkpoint_tuple.checkpoint.get("channel_values", {}).get("messages", []))
+        checkpoint_id = (checkpoint_tuple.config or {}).get("configurable", {}).get("checkpoint_id")
+        return interrupts, messages, checkpoint_id
+
     async def detail(self, task_id: str) -> dict:
         task = self.store.task(task_id)
-        state = await self.graph(task_id).aget_state(self.config(task_id))
+        interrupts, raw_messages, checkpoint_id = await self._snapshot(task_id)
         question = next(
             (
                 dict(i.value, interrupt_id=i.id)
-                for i in state.interrupts
-                if i.value.get("kind") == "ask_user"
+                for i in interrupts
+                if isinstance(getattr(i, "value", None), dict)
+                and i.value.get("kind") == "ask_user"
             ),
             None,
         )
         messages = [
             {"role": m.type, "content": m.content}
-            for m in state.values.get("messages", [])
+            for m in raw_messages
             if m.type in ("human", "ai") and m.content
         ]
         return task | {
@@ -320,7 +352,7 @@ class RunService:
             "metrics": self.store.metrics(task_id),
             "operations": self.store.operations(task_id),
             "files": self.workspace(task_id).files(),
-            "checkpoint_id": (state.config or {}).get("configurable", {}).get("checkpoint_id"),
+            "checkpoint_id": checkpoint_id,
         }
 
     async def close(self):

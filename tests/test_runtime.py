@@ -205,6 +205,12 @@ async def test_question_blocks_other_tools_in_same_batch_and_preserves_answer_wi
         assert any(m.type == "tool" and m.content == "保留全部" for m in model.seen[-1])
         assert "保留归档目录" in str(model.seen[-1])
         assert not done["operations"]
+        assert any(
+            e["kind"] == "tool_skipped"
+            and e["data"]["call_id"] == "premature"
+            and e["data"]["reason"] == "ask_user"
+            for e in done["events"]
+        )
 
 
 @pytest.mark.parametrize("stop", [False, True])
@@ -292,3 +298,60 @@ async def test_failed_model_call_can_retry_from_checkpoint(tmp_path):
         await service.continue_task(task_id)
         done = await settled(service, task_id)
         assert done["status"] == "completed", done["error"]
+
+
+async def test_stop_before_first_checkpoint_resumes_on_first_continue(tmp_path):
+    from agentos.demo import seed
+
+    model = ScriptedModel(responses=[AIMessage(content="重启后完成")])
+    async with service_at(tmp_path, model) as service:
+        task_id = "pre-checkpoint-stop"
+        seed(service.settings.data_dir / "workspaces" / task_id)
+        service.store.create(task_id, "整理资料")
+        service.store.stop(task_id)
+        await service.recover()
+        await service.continue_task(task_id)
+        done = await settled(service, task_id)
+        assert done["status"] == "completed", done["error"]
+        assert done["stop_requested"] == 0
+
+
+async def test_detail_reads_history_without_api_key(tmp_path):
+    from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+
+    from agentos.config import Settings
+    from agentos.runtime import RunService
+    from agentos.store import Store
+
+    question = {
+        "question": "清理哪些文件？",
+        "options": ["仅 tmp", "保留全部"],
+        "recommended": "仅 tmp",
+    }
+    async with service_at(tmp_path, ScriptedModel(responses=[AIMessage(content="已完成")])) as s:
+        done_id = (await s.create("明确任务"))["id"]
+        assert (await settled(s, done_id))["status"] == "completed"
+    async with service_at(tmp_path, ScriptedModel(responses=[call("ask_user", question)])) as s:
+        wait_id = (await s.create("清理文件"))["id"]
+        waiting = await settled(s, wait_id)
+        assert waiting["status"] == "waiting"
+        interrupt_id = waiting["question"]["interrupt_id"]
+
+    settings = Settings(data_dir=tmp_path, _env_file=None)
+    store = Store(tmp_path / "tasks.sqlite")
+    async with AsyncSqliteSaver.from_conn_string(str(tmp_path / "checkpoints.sqlite")) as saver:
+        await saver.setup()
+        service = RunService(settings, store, saver)
+        try:
+            done_detail = await service.detail(done_id)
+            assert done_detail["status"] == "completed"
+            assert done_detail["checkpoint_id"]
+            assert any(m["content"] == "已完成" for m in done_detail["messages"])
+
+            wait_detail = await service.detail(wait_id)
+            assert wait_detail["status"] == "waiting"
+            assert wait_detail["question"]["interrupt_id"] == interrupt_id
+            assert not service.graphs
+        finally:
+            await service.close()
+            store.close()
