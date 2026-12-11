@@ -15,6 +15,7 @@ const {
   tasks,
   selectedId,
   currentTask,
+  streamingText,
   connected,
   busy,
   errorMessage,
@@ -52,6 +53,11 @@ async function handleCreateSubmit(goal: string) {
 
 async function handleQuickRun(goal: string) {
   await createTask(goal);
+}
+
+async function handleSteer(text: string): Promise<boolean> {
+  const result = await submitSteer(text);
+  return result !== null;
 }
 
 function openFilePreview(file: WorkspaceFile) {
@@ -92,7 +98,7 @@ function handleValidationError(message: string) {
         id="connection-banner"
         class="top-banner"
         type="warning"
-        title="暂时无法连接服务，正在自动重试。未发送的输入会保留。"
+        title="SSE 实时连接暂时中断，正在自动重连，未发送的输入会保留。"
         :closable="false"
       />
       <el-alert
@@ -118,8 +124,9 @@ function handleValidationError(message: string) {
         <TaskWorkspace
           v-else
           :task="currentTask"
+          :streaming-text="streamingText"
           :busy="busy"
-          @steer="submitSteer"
+          :on-steer="handleSteer"
           @answer="submitAnswer($event.interruptId, $event.answer)"
           @validation-error="handleValidationError"
         />
@@ -161,8 +168,8 @@ function handleValidationError(message: string) {
 }
 
 .desktop-sidebar {
-  width: 248px;
-  flex: 0 0 248px;
+  width: 264px;
+  flex: 0 0 264px;
   border-right: 1px solid var(--agentos-line);
   height: 100%;
   overflow: hidden;
@@ -194,22 +201,15 @@ function handleValidationError(message: string) {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 24px 28px 36px;
+  padding: 24px 32px 36px;
 }
 
 .desktop-inspector {
-  width: 340px;
-  flex: 0 0 340px;
+  width: 348px;
+  flex: 0 0 348px;
   height: 100%;
   overflow: hidden;
   border-left: 1px solid var(--agentos-line);
-  background: var(--agentos-surface-alt);
-}
-
-@media (max-width: 1180px) {
-  .desktop-inspector {
-    width: 300px;
-    flex-basis: 300px;
-  }
+  background: var(--agentos-panel);
 }
 </style>

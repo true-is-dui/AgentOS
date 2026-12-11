@@ -64,11 +64,11 @@ function handleKeydown(event: Event | KeyboardEvent) {
   <el-dialog
     :model-value="visible"
     title="新建任务"
-    width="min(600px, calc(100vw - 30px))"
+    width="580px"
     destroy-on-close
     @update:model-value="emit('update:visible', $event)"
   >
-    <p class="dialog-note">使用全新的隔离资料副本开始，可反复演示。</p>
+    <p class="dialog-note">任务将在全新的隔离资料副本中运行，不影响其他历史记录。</p>
 
     <el-alert
       v-if="error"
@@ -81,13 +81,13 @@ function handleKeydown(event: Event | KeyboardEvent) {
     />
 
     <el-form label-position="top" @submit.prevent="handleSubmit">
-      <el-form-item label="希望 Agent 完成什么？">
+      <el-form-item label="任务目标">
         <el-input
           id="goal-input"
           ref="inputRef"
           v-model="goal"
           type="textarea"
-          :rows="7"
+          :rows="6"
           :maxlength="8000"
           placeholder="描述资料整理范围和需要生成的报告"
           @keydown="handleKeydown"
@@ -114,13 +114,13 @@ function handleKeydown(event: Event | KeyboardEvent) {
 
 <style scoped>
 .dialog-note {
-  margin: 0 0 16px;
-  font-size: 12px;
+  margin: 0 0 14px;
+  font-size: 12.5px;
   color: var(--agentos-muted);
 }
 
 .dialog-error {
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .dialog-actions {

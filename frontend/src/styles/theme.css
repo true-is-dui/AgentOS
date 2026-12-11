@@ -1,29 +1,50 @@
 :root {
-  --agentos-accent: #1c5374;
-  --agentos-accent-hover: #15405a;
-  --agentos-accent-soft: #eaf2f7;
-  --agentos-ink: #1e3142;
-  --agentos-muted: #5d7082;
-  --agentos-subtle: #8696a6;
-  --agentos-bg: #ffffff;
-  --agentos-surface: #f5f7f9;
-  --agentos-surface-alt: #fafbfc;
-  --agentos-line: #e2e8ef;
-  --agentos-line-strong: #c8d4e0;
+  --agentos-accent: #0f4c81;
+  --agentos-accent-hover: #0b3b66;
+  --agentos-accent-soft: #edf4fb;
+  --agentos-accent-ring: rgba(15, 76, 129, 0.16);
 
-  --el-color-primary: #1c5374;
-  --el-color-primary-light-3: #4b7893;
-  --el-color-primary-light-5: #789bb0;
-  --el-color-primary-light-7: #a7becd;
-  --el-color-primary-light-8: #c4d4df;
-  --el-color-primary-light-9: #eaf2f7;
-  --el-color-primary-dark-2: #15405a;
-  --el-text-color-primary: #1e3142;
-  --el-text-color-regular: #324658;
-  --el-text-color-secondary: #5d7082;
-  --el-border-color: #e2e8ef;
-  --el-border-color-light: #edf1f5;
-  --el-bg-color-page: #f5f7f9;
+  --agentos-ink: #111827;
+  --agentos-ink-2: #374151;
+  --agentos-muted: #5b6677;
+  --agentos-subtle: #8892a2;
+
+  --agentos-bg: #ffffff;
+  --agentos-rail: #f7f8fa;
+  --agentos-panel: #fafbfc;
+  --agentos-surface: #f3f5f8;
+  --agentos-line: #e5e8ef;
+  --agentos-line-strong: #d1d8e3;
+
+  --agentos-running: #2563eb;
+  --agentos-running-soft: #eff6ff;
+  --agentos-waiting: #b45309;
+  --agentos-waiting-soft: #fffbeb;
+  --agentos-waiting-border: #f2cf8d;
+  --agentos-success: #15803d;
+  --agentos-success-soft: #f0fdf4;
+  --agentos-danger: #b91c1c;
+  --agentos-danger-soft: #fef2f2;
+
+  --font-sans:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei",
+    sans-serif;
+  --font-mono:
+    "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  --el-color-primary: #0f4c81;
+  --el-color-primary-light-3: #3b6f9c;
+  --el-color-primary-light-5: #6c94b7;
+  --el-color-primary-light-7: #9fb9d1;
+  --el-color-primary-light-8: #bfd1e2;
+  --el-color-primary-light-9: #edf4fb;
+  --el-color-primary-dark-2: #0b3b66;
+  --el-text-color-primary: #111827;
+  --el-text-color-regular: #374151;
+  --el-text-color-secondary: #5b6677;
+  --el-border-color: #e5e8ef;
+  --el-border-color-light: #eef1f6;
+  --el-bg-color-page: #f7f8fa;
   --el-border-radius-base: 8px;
 }
 
@@ -39,9 +60,9 @@ body,
 }
 
 body {
-  font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  font-family: var(--font-sans);
   font-size: 14px;
-  line-height: 1.65;
+  line-height: 1.6;
   color: var(--agentos-ink);
   background: var(--agentos-bg);
   font-synthesis: none;
@@ -49,22 +70,141 @@ body {
 }
 
 ::selection {
-  background: #d5e7f2;
-  color: #133449;
+  background: #d7e7f7;
+  color: #0b3052;
 }
 
 :focus-visible {
-  outline: 2px solid #2b749e;
+  outline: 2px solid var(--agentos-accent);
   outline-offset: 2px;
-}
-
-.muted {
-  color: var(--agentos-muted);
-  font-size: 12px;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+/* Markdown prose typography shared by Agent replies and report preview */
+.md-prose {
+  color: var(--agentos-ink);
+  font-size: 14.5px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.md-prose > :first-child {
+  margin-top: 0;
+}
+
+.md-prose > :last-child {
+  margin-bottom: 0;
+}
+
+.md-prose h1,
+.md-prose h2,
+.md-prose h3,
+.md-prose h4 {
+  color: var(--agentos-ink);
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  margin: 1.25em 0 0.5em;
+}
+
+.md-prose h1 {
+  font-size: 1.35em;
+  padding-bottom: 0.35em;
+  border-bottom: 1px solid var(--agentos-line);
+}
+
+.md-prose h2 {
+  font-size: 1.15em;
+}
+
+.md-prose h3 {
+  font-size: 1.03em;
+}
+
+.md-prose p {
+  margin: 0.55em 0;
+}
+
+.md-prose ul,
+.md-prose ol {
+  margin: 0.5em 0 0.75em;
+  padding-left: 1.45em;
+}
+
+.md-prose li {
+  margin: 0.28em 0;
+}
+
+.md-prose strong {
+  font-weight: 650;
+  color: var(--agentos-ink);
+}
+
+.md-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.87em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #eff3f8;
+  color: #0f3d66;
+}
+
+.md-prose pre {
+  margin: 0.75em 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #f4f6f9;
+  border: 1px solid var(--agentos-line);
+  overflow-x: auto;
+}
+
+.md-prose pre code {
+  padding: 0;
+  background: transparent;
+  color: var(--agentos-ink-2);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.md-prose blockquote {
+  margin: 0.75em 0;
+  padding: 6px 12px;
+  border-left: 2px solid var(--agentos-line-strong);
+  color: var(--agentos-muted);
+  background: var(--agentos-panel);
+  border-radius: 0 6px 6px 0;
+}
+
+.md-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.85em 0;
+  font-size: 13px;
+}
+
+.md-prose th,
+.md-prose td {
+  padding: 7px 10px;
+  border: 1px solid var(--agentos-line);
+  text-align: left;
+}
+
+.md-prose th {
+  background: var(--agentos-surface);
+  font-weight: 600;
+}
+
+.md-prose hr {
+  border: 0;
+  border-top: 1px solid var(--agentos-line);
+  margin: 1.1em 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -73,5 +213,6 @@ body {
   *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }

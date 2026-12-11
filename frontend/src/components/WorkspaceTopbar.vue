@@ -1,12 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import {
-  FolderOpened,
-  VideoPause,
-  VideoPlay,
-} from "@element-plus/icons-vue";
+import { FolderOpened, VideoPause, VideoPlay } from "@element-plus/icons-vue";
 import type { TaskDetail } from "@/types/api";
-import { STATUS_NAMES, STATUS_TAG_TYPES, formatTime } from "@/utils/format";
+import { STATUS_NAMES, STATUS_TAG_TYPES, shortId } from "@/utils/format";
 
 const props = defineProps<{
   task: TaskDetail | null;
@@ -29,6 +25,9 @@ const canContinue = computed(
 );
 
 const fileCount = computed(() => props.task?.files.length ?? 0);
+const reportCount = computed(
+  () => props.task?.files.filter((f) => f.path.startsWith("reports/")).length ?? 0,
+);
 </script>
 
 <template>
@@ -45,8 +44,12 @@ const fileCount = computed(() => props.task?.files.length ?? 0);
         >
           {{ STATUS_NAMES[task.status] ?? task.status }}
         </el-tag>
-        <span id="task-created" class="topbar-time tabular-nums">
-          {{ formatTime(task.created_at, true) }}
+        <span
+          v-if="task.checkpoint_id"
+          class="checkpoint-chip mono"
+          :title="`当前检查点：${task.checkpoint_id}`"
+        >
+          CP {{ shortId(task.checkpoint_id, 6) }}
         </span>
       </template>
       <span v-else class="topbar-title muted-title">运行操作台</span>
@@ -56,12 +59,14 @@ const fileCount = computed(() => props.task?.files.length ?? 0);
       <el-button
         v-if="canStop"
         id="stop-task"
+        type="warning"
+        plain
         size="default"
         :icon="VideoPause"
         :disabled="busy || task?.status === 'stopping'"
         @click="emit('stop')"
       >
-        {{ task?.status === "stopping" ? "等待安全停止" : "停止运行" }}
+        {{ task?.status === "stopping" ? "等待安全停止…" : "停止运行" }}
       </el-button>
       <el-button
         v-if="canContinue"
@@ -83,7 +88,9 @@ const fileCount = computed(() => props.task?.files.length ?? 0);
         :aria-expanded="inspectorOpen"
         @click="emit('toggleInspector')"
       >
-        工作区<span v-if="fileCount" class="toggle-count tabular-nums">({{ fileCount }})</span>
+        <span>工作区</span>
+        <span v-if="reportCount" class="report-badge tabular-nums">{{ reportCount }} 报告</span>
+        <span v-else-if="fileCount" class="toggle-count tabular-nums">{{ fileCount }}</span>
       </el-button>
     </div>
   </header>
@@ -92,13 +99,13 @@ const fileCount = computed(() => props.task?.files.length ?? 0);
 <style scoped>
 .workspace-topbar {
   flex: none;
-  height: 60px;
+  height: 58px;
   padding: 0 24px;
   border-bottom: 1px solid var(--agentos-line);
   background: var(--agentos-bg);
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
 }
 
 .topbar-title-group {
@@ -114,7 +121,7 @@ const fileCount = computed(() => props.task?.files.length ?? 0);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 600;
   color: var(--agentos-ink);
 }
@@ -124,10 +131,14 @@ const fileCount = computed(() => props.task?.files.length ?? 0);
   font-weight: 500;
 }
 
-.topbar-time {
+.checkpoint-chip {
   flex-shrink: 0;
-  font-size: 12px;
-  color: var(--agentos-subtle);
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--agentos-surface);
+  color: var(--agentos-muted);
+  border: 1px solid var(--agentos-line);
 }
 
 .topbar-actions {
@@ -139,7 +150,7 @@ const fileCount = computed(() => props.task?.files.length ?? 0);
 
 .inspector-toggle {
   border-color: var(--agentos-line-strong);
-  color: var(--agentos-accent);
+  color: var(--agentos-ink-2);
   background: #ffffff;
   font-weight: 550;
 }
@@ -152,8 +163,18 @@ const fileCount = computed(() => props.task?.files.length ?? 0);
 }
 
 .toggle-count {
-  margin-left: 3px;
-  font-size: 12px;
+  margin-left: 5px;
+  font-size: 11.5px;
   color: var(--agentos-muted);
+}
+
+.report-badge {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--agentos-accent);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
 }
 </style>

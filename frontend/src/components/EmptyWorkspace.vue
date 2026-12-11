@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight } from "@element-plus/icons-vue";
+import { ArrowRight, DocumentChecked, Search } from "@element-plus/icons-vue";
 
 const props = defineProps<{
   demoPrompt: string;
@@ -14,13 +14,19 @@ const emit = defineEmits<{
 
 const presets = [
   {
+    key: "full",
     tag: "完整演示",
-    title: "整理项目资料、确认清理范围并生成 Markdown / PDF 报告",
+    icon: DocumentChecked,
+    title: "资料整理、范围确认与报告生成",
+    desc: "演示检索资料、遇到清理歧义触发确认、运行中追加要求、安全停止与检查点恢复，并产出 Markdown 与 PDF 报告。",
     goal: () => props.demoPrompt,
   },
   {
-    tag: "快速检索",
-    title: "仅检索包含“预约”的文本并总结 README.md（不改动文件）",
+    key: "readonly",
+    tag: "只读检索",
+    icon: Search,
+    title: "快速检索并总结工作区说明",
+    desc: "仅检索包含“预约”的内容并总结 README.md，不触发不必要提问，也不修改任何工作区文件。",
     goal: () => "仅检索包含‘预约’的文本，阅读 README.md，用一句中文总结。无需修改文件或生成报告。",
   },
 ];
@@ -38,25 +44,31 @@ function runPreset(getGoal: () => string) {
 <template>
   <section id="empty-state" class="empty-state">
     <div class="empty-header">
-      <h1>选择一个任务，或直接开始新的资料整理</h1>
+      <h1>可控 Agent 运行工作台</h1>
       <p>
-        Agent 会在隔离工作区中检索与整理文件。运行过程中你可以随时暂停、从检查点继续，或在关键歧义处作出决定。
+        每个任务在独立工作区中运行。过程中可以实时观察执行步骤，并在安全边界暂停恢复、动态追加要求，或在关键歧义处作出决定。
       </p>
     </div>
 
     <div class="preset-grid">
       <button
         v-for="preset in presets"
-        :key="preset.tag"
+        :key="preset.key"
         type="button"
         class="preset-card"
         :disabled="busy"
         @click="runPreset(preset.goal)"
       >
-        <span class="preset-tag">{{ preset.tag }}</span>
-        <span class="preset-title">{{ preset.title }}</span>
+        <div class="preset-top">
+          <span class="preset-icon">
+            <el-icon><component :is="preset.icon" /></el-icon>
+          </span>
+          <span class="preset-tag">{{ preset.tag }}</span>
+        </div>
+        <strong class="preset-title">{{ preset.title }}</strong>
+        <p class="preset-desc">{{ preset.desc }}</p>
         <span class="preset-action">
-          <span>直接运行</span>
+          <span>立即运行</span>
           <el-icon><ArrowRight /></el-icon>
         </span>
       </button>
@@ -72,31 +84,32 @@ function runPreset(getGoal: () => string) {
 
 <style scoped>
 .empty-state {
-  width: min(740px, 100%);
-  margin: 48px auto;
-  padding: 12px 0;
+  width: min(760px, 100%);
+  margin: 56px auto;
+  padding: 0 8px;
 }
 
 .empty-header h1 {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   font-size: 24px;
-  font-weight: 650;
-  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
   color: var(--agentos-ink);
 }
 
 .empty-header p {
   margin: 0 0 28px;
   color: var(--agentos-muted);
-  font-size: 14px;
-  line-height: 1.75;
-  max-width: 62ch;
+  font-size: 14.5px;
+  line-height: 1.7;
+  max-width: 64ch;
 }
 
 .preset-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
   margin-bottom: 24px;
 }
 
@@ -105,60 +118,73 @@ function runPreset(getGoal: () => string) {
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
-  padding: 16px 18px;
+  padding: 18px 20px;
   border: 1px solid var(--agentos-line);
-  border-radius: 10px;
-  background: var(--agentos-surface-alt);
+  border-radius: 12px;
+  background: var(--agentos-panel);
   text-align: left;
   cursor: pointer;
   font: inherit;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .preset-card:hover:not(:disabled) {
   border-color: var(--agentos-accent);
+  background: #ffffff;
+  box-shadow: 0 4px 16px rgba(15, 76, 129, 0.08);
+}
+
+.preset-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.preset-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
   background: var(--agentos-accent-soft);
+  color: var(--agentos-accent);
+  font-size: 15px;
 }
 
 .preset-tag {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #e1edf4;
-  color: var(--agentos-accent);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
+  color: var(--agentos-accent);
 }
 
 .preset-title {
   color: var(--agentos-ink);
-  font-size: 13.5px;
-  line-height: 1.55;
-  font-weight: 500;
+  font-size: 14.5px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.preset-desc {
+  margin: 0;
+  color: var(--agentos-muted);
+  font-size: 13px;
+  line-height: 1.65;
 }
 
 .preset-action {
   margin-top: auto;
+  padding-top: 4px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--agentos-accent);
-  font-weight: 550;
+  font-weight: 600;
 }
 
 .empty-footer {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-@media (max-width: 680px) {
-  .empty-state {
-    margin: 24px auto;
-  }
-
-  .preset-grid {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

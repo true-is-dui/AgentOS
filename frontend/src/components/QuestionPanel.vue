@@ -48,68 +48,67 @@ function handleKeydown(event: Event | KeyboardEvent) {
         <span class="question-dot" aria-hidden="true" />
         <h2 id="question-title">需要你确认执行范围</h2>
       </div>
-      <el-tag type="warning" effect="light" size="small" disable-transitions>等待回答</el-tag>
+      <span class="question-badge">执行已暂停 · 等待回答</span>
     </div>
 
     <p id="question-text" class="question-text">{{ question.question }}</p>
 
-    <el-form label-position="top" @submit.prevent="handleSubmit">
-      <el-radio-group v-model="selectedOption" class="question-options">
-        <el-radio
-          v-for="option in question.options"
-          :key="option"
+    <div class="option-list" role="radiogroup" aria-labelledby="question-title">
+      <label
+        v-for="option in question.options"
+        :key="option"
+        class="option-row"
+        :class="{ checked: selectedOption === option && !customAnswer.trim() }"
+      >
+        <input
+          v-model="selectedOption"
+          type="radio"
+          name="ask-user-option"
           :value="option"
-          border
-          class="question-option"
-        >
-          <span>{{ option }}</span>
-          <el-tag
-            v-if="option === question.recommended"
-            size="small"
-            type="warning"
-            effect="plain"
-            disable-transitions
-            class="recommended-tag"
-          >
-            推荐
-          </el-tag>
-        </el-radio>
-      </el-radio-group>
-
-      <el-form-item label="或输入自己的决定">
-        <el-input
-          id="custom-answer"
-          v-model="customAnswer"
-          type="textarea"
-          :rows="2"
-          :maxlength="8000"
-          placeholder="说明你希望采用的范围或方案（Ctrl/⌘ + Enter 提交）"
-          @keydown="handleKeydown"
+          class="option-radio"
+          @change="customAnswer = ''"
         />
-      </el-form-item>
+        <span class="option-copy">{{ option }}</span>
+        <span v-if="option === question.recommended" class="recommended-pill">推荐</span>
+      </label>
+    </div>
 
-      <div class="question-actions">
-        <el-button
-          id="answer-submit"
-          type="primary"
-          :disabled="busy"
-          :loading="busy"
-          @click="handleSubmit"
-        >
-          确认并继续
-        </el-button>
-      </div>
-    </el-form>
+    <div class="custom-box">
+      <label for="custom-answer" class="custom-label">或输入自定义决定</label>
+      <el-input
+        id="custom-answer"
+        v-model="customAnswer"
+        type="textarea"
+        :rows="2"
+        :maxlength="8000"
+        resize="none"
+        placeholder="填写自定义清理范围或执行要求（Ctrl/⌘ + Enter 提交）"
+        @keydown="handleKeydown"
+      />
+    </div>
+
+    <div class="question-actions">
+      <span class="question-tip">提交后将从当前检查点继续执行</span>
+      <el-button
+        id="answer-submit"
+        type="primary"
+        :disabled="busy"
+        :loading="busy"
+        @click="handleSubmit"
+      >
+        确认并继续
+      </el-button>
+    </div>
   </section>
 </template>
 
 <style scoped>
 .question-card {
-  border: 1px solid #e2c792;
+  border: 1px solid var(--agentos-waiting-border);
   border-radius: 12px;
-  background: #fffcf5;
+  background: var(--agentos-waiting-soft);
   padding: 18px 20px;
-  box-shadow: 0 4px 18px rgba(145, 98, 22, 0.06);
+  box-shadow: 0 6px 20px rgba(180, 83, 9, 0.08);
 }
 
 .question-head {
@@ -117,7 +116,7 @@ function handleKeydown(event: Event | KeyboardEvent) {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .question-title-wrap {
@@ -130,60 +129,105 @@ function handleKeydown(event: Event | KeyboardEvent) {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #c5821c;
+  background: #d97706;
 }
 
 .question-head h2 {
   margin: 0;
   font-size: 14px;
   font-weight: 650;
-  color: #5b3e11;
+  color: #78350f;
+}
+
+.question-badge {
+  font-size: 11.5px;
+  font-weight: 550;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
 }
 
 .question-text {
   margin: 0 0 14px;
-  font-size: 14px;
-  line-height: 1.75;
+  font-size: 14.5px;
+  line-height: 1.7;
   color: var(--agentos-ink);
   white-space: pre-wrap;
 }
 
-.question-options {
+.option-list {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
   gap: 8px;
-  width: 100%;
   margin-bottom: 14px;
 }
 
-.question-option {
-  height: auto !important;
-  margin-right: 0 !important;
-  padding: 10px 12px !important;
+.option-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 13px;
+  border: 1px solid #ead4aa;
+  border-radius: 9px;
   background: #ffffff;
-  border-color: #dfd3bd !important;
-  border-radius: 8px !important;
-  white-space: normal;
-  line-height: 1.55;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
-.question-option.is-checked {
-  border-color: var(--agentos-accent) !important;
-  background: #f5f9fc;
+.option-row:hover {
+  border-color: var(--agentos-accent);
 }
 
-:deep(.el-radio__label) {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  white-space: normal;
+.option-row.checked {
+  border-color: var(--agentos-accent);
+  background: var(--agentos-accent-soft);
+}
+
+.option-radio {
+  margin: 3px 0 0;
+  accent-color: var(--agentos-accent);
+  flex-shrink: 0;
+}
+
+.option-copy {
+  flex: 1;
+  font-size: 13.5px;
   line-height: 1.55;
+  color: var(--agentos-ink);
+}
+
+.recommended-pill {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.custom-box {
+  margin-bottom: 14px;
+}
+
+.custom-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 550;
+  color: #78350f;
 }
 
 .question-actions {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.question-tip {
+  font-size: 12px;
+  color: #92400e;
 }
 </style>

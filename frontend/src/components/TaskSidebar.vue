@@ -3,7 +3,7 @@ import { Plus } from "@element-plus/icons-vue";
 import type { AppConfig, TaskStatus, TaskSummary } from "@/types/api";
 import { STATUS_NAMES, formatTime } from "@/utils/format";
 
-defineProps<{
+const props = defineProps<{
   tasks: TaskSummary[];
   selectedId: string | null;
   connected: boolean;
@@ -18,53 +18,75 @@ const emit = defineEmits<{
 function dotClass(status: TaskStatus): string {
   return `dot-${status}`;
 }
+
+function taskNumber(index: number): number {
+  return props.tasks.length - index;
+}
 </script>
 
 <template>
   <div class="sidebar-shell">
-    <a class="brand" href="/" aria-label="AgentOS 首页">
-      <span class="brand-mark" aria-hidden="true">A</span>
-      <span class="brand-copy">
-        <strong>AgentOS</strong>
-        <small>可控运行台</small>
-      </span>
-    </a>
+    <div class="sidebar-top">
+      <a class="brand" href="/" aria-label="AgentOS 首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <rect x="2" y="2" width="5" height="5" rx="1.5" fill="currentColor" />
+            <rect x="9" y="2" width="5" height="5" rx="1.5" fill="currentColor" opacity="0.45" />
+            <rect x="2" y="9" width="5" height="5" rx="1.5" fill="currentColor" opacity="0.45" />
+            <rect x="9" y="9" width="5" height="5" rx="1.5" fill="currentColor" />
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <strong>AgentOS</strong>
+          <small>可控运行台</small>
+        </span>
+      </a>
 
-    <el-button
-      id="new-task"
-      class="new-task-btn"
-      :icon="Plus"
-      @click="emit('create')"
-    >
-      新建任务
-    </el-button>
+      <el-button
+        id="new-task"
+        type="primary"
+        class="new-task-btn"
+        :icon="Plus"
+        @click="emit('create')"
+      >
+        新建任务
+      </el-button>
+    </div>
 
     <div class="section-heading">
-      <span>任务列表</span>
+      <span>运行记录</span>
       <span v-if="tasks.length" class="section-count tabular-nums">{{ tasks.length }}</span>
     </div>
 
     <nav id="task-list" class="task-list" aria-label="任务列表">
       <p v-if="!tasks.length" class="empty-hint">
-        还没有任务记录，点击上方按钮或右侧示例即可开始。
+        暂无任务记录，点击上方按钮或右侧示例即可开始。
       </p>
 
       <button
-        v-for="task in tasks"
+        v-for="(task, index) in tasks"
         :key="task.id"
         type="button"
         class="task-item"
-        :class="{ active: task.id === selectedId }"
+        :class="{
+          active: task.id === selectedId,
+          attention: task.status === 'waiting',
+        }"
         :aria-current="task.id === selectedId ? 'true' : 'false'"
         @click="emit('select', task.id)"
       >
-        <span class="task-item-title">{{ task.goal }}</span>
-        <span class="task-item-meta">
-          <span class="task-status-inline">
+        <span class="task-item-top">
+          <span class="task-index tabular-nums">#{{ taskNumber(index) }}</span>
+          <span class="task-status-pill" :class="`status-${task.status}`">
             <span class="status-dot" :class="dotClass(task.status)" aria-hidden="true" />
             <span>{{ STATUS_NAMES[task.status] ?? task.status }}</span>
           </span>
-          <time class="tabular-nums">{{ formatTime(task.created_at, true) }}</time>
+          <time class="task-time tabular-nums">{{ formatTime(task.created_at, true) }}</time>
+        </span>
+        <span class="task-item-title">{{ task.goal }}</span>
+        <span v-if="task.metrics.model_calls > 0" class="task-item-foot tabular-nums">
+          {{ task.metrics.model_calls }} 轮决策 ·
+          {{ (task.metrics.input_tokens + task.metrics.output_tokens).toLocaleString("zh-CN") }} tok
         </span>
       </button>
     </nav>
@@ -72,12 +94,12 @@ function dotClass(status: TaskStatus): string {
     <footer class="sidebar-footer">
       <div class="footer-status">
         <span class="conn-dot" :class="{ online: connected }" aria-hidden="true" />
-        <span id="connection-label">{{ connected ? "服务已连接" : "连接中断" }}</span>
-        <a href="/docs" target="_blank" rel="noopener">API 文档</a>
+        <span id="connection-label">{{ connected ? "SSE 实时连接" : "正在重连…" }}</span>
+        <a href="/docs" target="_blank" rel="noopener">API</a>
       </div>
       <div
         id="model-label"
-        class="footer-model"
+        class="footer-model mono"
         :title="
           config?.configured
             ? `当前模型：${config.model}`
@@ -86,9 +108,9 @@ function dotClass(status: TaskStatus): string {
       >
         {{
           !config
-            ? "正在读取模型配置…"
+            ? "读取配置中…"
             : config.configured
-              ? `模型：${config.model}`
+              ? config.model
               : "未配置模型密钥"
         }}
       </div>
@@ -101,16 +123,19 @@ function dotClass(status: TaskStatus): string {
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 18px 14px 14px;
-  background: var(--agentos-surface);
+  background: var(--agentos-rail);
+}
+
+.sidebar-top {
+  padding: 16px 14px 12px;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 2px 6px;
-  margin-bottom: 18px;
+  padding: 2px 4px;
+  margin-bottom: 14px;
   color: var(--agentos-ink);
   text-decoration: none;
 }
@@ -121,22 +146,20 @@ function dotClass(status: TaskStatus): string {
   border-radius: 8px;
   display: grid;
   place-items: center;
-  background: #dcebf3;
-  color: var(--agentos-accent);
-  font-size: 15px;
-  font-weight: 700;
+  background: var(--agentos-accent);
+  color: #ffffff;
   flex-shrink: 0;
 }
 
 .brand-copy {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
 }
 
 .brand-copy strong {
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -148,73 +171,118 @@ function dotClass(status: TaskStatus): string {
 
 .new-task-btn {
   width: 100%;
-  height: 40px;
-  justify-content: flex-start;
-  padding: 0 14px;
-  border-color: var(--agentos-line-strong);
-  color: var(--agentos-accent);
+  height: 38px;
   font-weight: 600;
-  background: #ffffff;
-}
-
-.new-task-btn:hover {
-  border-color: var(--agentos-accent);
-  background: var(--agentos-accent-soft);
-  color: var(--agentos-accent);
+  border-radius: 8px;
 }
 
 .section-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 20px 6px 8px;
-  font-size: 12px;
+  padding: 6px 18px 8px;
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--agentos-muted);
 }
 
 .section-count {
   font-size: 11px;
-  color: var(--agentos-subtle);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e9edf3;
+  color: var(--agentos-muted);
 }
 
 .task-list {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  padding: 0 10px 12px;
   scrollbar-width: thin;
-  scrollbar-color: #c5d1dc transparent;
+  scrollbar-color: #cfd6e0 transparent;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 
 .empty-hint {
-  margin: 8px 6px;
+  margin: 12px 8px;
   font-size: 12.5px;
   color: var(--agentos-subtle);
-  line-height: 1.6;
+  line-height: 1.65;
 }
 
 .task-item {
   width: 100%;
-  padding: 9px 10px;
+  padding: 10px 11px;
   text-align: left;
-  border: 0;
-  border-radius: 7px;
+  border: 1px solid transparent;
+  border-radius: 9px;
   background: transparent;
   color: inherit;
   cursor: pointer;
   font: inherit;
-  transition: background-color 0.14s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .task-item:hover {
-  background: #e9eff4;
+  background: #edf0f5;
 }
 
 .task-item.active {
-  background: #dfeaf2;
+  background: #ffffff;
+  border-color: var(--agentos-line-strong);
+  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.05);
+}
+
+.task-item.attention:not(.active) {
+  background: #fef9ee;
+  border-color: #f3dba8;
+}
+
+.task-item-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.task-index {
+  color: var(--agentos-subtle);
+  font-weight: 600;
+}
+
+.task-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 550;
+  color: var(--agentos-muted);
+}
+
+.task-status-pill.status-running {
+  color: var(--agentos-running);
+}
+
+.task-status-pill.status-waiting {
+  color: var(--agentos-waiting);
+}
+
+.task-status-pill.status-completed {
+  color: var(--agentos-success);
+}
+
+.task-status-pill.status-failed {
+  color: var(--agentos-danger);
+}
+
+.task-time {
+  margin-left: auto;
+  color: var(--agentos-subtle);
 }
 
 .task-item-title {
@@ -224,59 +292,60 @@ function dotClass(status: TaskStatus): string {
   overflow: hidden;
   font-size: 13px;
   line-height: 1.45;
-  color: var(--agentos-ink);
+  color: var(--agentos-ink-2);
   overflow-wrap: anywhere;
 }
 
 .task-item.active .task-item-title {
   font-weight: 600;
-  color: #143c54;
+  color: var(--agentos-ink);
 }
 
-.task-item-meta {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-  margin-top: 5px;
+.task-item-foot {
   font-size: 11px;
-  color: var(--agentos-muted);
-}
-
-.task-status-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+  color: var(--agentos-subtle);
 }
 
 .status-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #8a99a8;
+  background: #94a3b8;
   flex-shrink: 0;
 }
 
 .dot-running {
-  background: #1c6da1;
+  background: var(--agentos-running);
+  animation: pulse-dot 1.6s ease-in-out infinite;
 }
 
 .dot-stopping,
 .dot-waiting {
-  background: #c5821c;
+  background: #d97706;
 }
 
 .dot-completed {
-  background: #2f7d5d;
+  background: var(--agentos-success);
 }
 
 .dot-failed {
-  background: #b94a48;
+  background: var(--agentos-danger);
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35);
+  }
+  50% {
+    opacity: 0.7;
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0);
+  }
 }
 
 .sidebar-footer {
-  margin-top: 12px;
-  padding: 12px 6px 0;
+  padding: 12px 16px 14px;
   border-top: 1px solid var(--agentos-line);
   font-size: 11.5px;
   color: var(--agentos-muted);
@@ -295,6 +364,7 @@ function dotClass(status: TaskStatus): string {
   margin-left: auto;
   color: var(--agentos-accent);
   text-decoration: none;
+  font-weight: 550;
 }
 
 .footer-status a:hover {
@@ -306,14 +376,15 @@ function dotClass(status: TaskStatus): string {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #9aa8b6;
+  background: #d97706;
 }
 
 .conn-dot.online {
-  background: #2f7d5d;
+  background: var(--agentos-success);
 }
 
 .footer-model {
+  font-size: 11px;
   color: var(--agentos-subtle);
   overflow: hidden;
   text-overflow: ellipsis;

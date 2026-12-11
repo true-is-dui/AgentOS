@@ -44,9 +44,19 @@ export interface MessageTextPart {
   text?: string;
 }
 
+export interface ToolCallItem {
+  id: string;
+  name: string;
+  args: Record<string, unknown>;
+}
+
 export interface TaskMessage {
   role: MessageRole;
   content: string | Array<string | MessageTextPart>;
+  tool_calls?: ToolCallItem[];
+  name?: string;
+  tool_call_id?: string;
+  status?: string;
 }
 
 export interface SteerRecord {
@@ -71,18 +81,17 @@ export interface WorkspaceFile {
 }
 
 export interface TaskOperation {
-  task_id: string;
   call_id: string;
   name: string;
   args: Record<string, unknown>;
   status: string;
-  plan: Record<string, unknown>;
   result: string | null;
 }
 
 export interface TaskDetail extends TaskSummary {
   question: TaskQuestion | null;
   messages: TaskMessage[];
+  streaming_text?: string;
   steers: SteerRecord[];
   events: TaskEvent[];
   operations: TaskOperation[];
