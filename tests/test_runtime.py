@@ -355,3 +355,90 @@ async def test_detail_reads_history_without_api_key(tmp_path):
         finally:
             await service.close()
             store.close()
+
+
+async def test_stream_task_emits_tokens_and_structured_tool_messages(tmp_path):
+    from langchain_core.language_models.chat_models import BaseChatModel
+    from langchain_core.messages import AIMessageChunk
+    from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
+
+    release = asyncio.Event()
+
+    class ChunkedModel(BaseChatModel):
+        step: int = 0
+
+        @property
+        def _llm_type(self) -> str:
+            return "chunked-fake"
+
+        def bind_tools(self, tools, **kwargs):
+            return self
+
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            return ChatResult(generations=[ChatGeneration(message=AIMessage(content="ok"))])
+
+        async def _astream(self, messages, stop=None, run_manager=None, **kwargs):
+            self.step += 1
+            if self.step == 1:
+                await release.wait()
+                for part in ("先检查", "目录"):
+                    chunk = ChatGenerationChunk(message=AIMessageChunk(content=part))
+                    if run_manager:
+                        await run_manager.on_llm_new_token(part, chunk=chunk)
+                    yield chunk
+                final = ChatGenerationChunk(
+                    message=AIMessageChunk(
+                        content="",
+                        tool_call_chunks=[
+                            {"id": "c1", "name": "list_files", "args": "{}", "index": 0}
+                        ],
+                        usage_metadata={"input_tokens": 8, "output_tokens": 4, "total_tokens": 12},
+                    )
+                )
+                if run_manager:
+                    await run_manager.on_llm_new_token("", chunk=final)
+                yield final
+            else:
+                for part in ("整理", "完毕"):
+                    chunk = ChatGenerationChunk(message=AIMessageChunk(content=part))
+                    if run_manager:
+                        await run_manager.on_llm_new_token(part, chunk=chunk)
+                    yield chunk
+                final = ChatGenerationChunk(
+                    message=AIMessageChunk(
+                        content="",
+                        usage_metadata={"input_tokens": 12, "output_tokens": 4, "total_tokens": 16},
+                    )
+                )
+                if run_manager:
+                    await run_manager.on_llm_new_token("", chunk=final)
+                yield final
+
+    async with service_at(tmp_path, ChunkedModel()) as service:
+        task_id = (await service.create("列出文件"))["id"]
+        received: list[tuple[str, dict]] = []
+
+        async def consume():
+            async for event, payload in service.stream_task(task_id):
+                received.append((event, payload))
+                if event == "snapshot" and payload["status"] == "completed":
+                    break
+
+        consumer = asyncio.create_task(consume())
+        await asyncio.sleep(0.05)
+        release.set()
+        await asyncio.wait_for(consumer, 5)
+
+        tokens = "".join(p["text"] for e, p in received if e == "token")
+        assert "先检查目录" in tokens
+        assert "整理完毕" in tokens
+        final_snapshot = [p for e, p in received if e == "snapshot"][-1]
+        assert final_snapshot["streaming_text"] == ""
+        assert any(
+            m["role"] == "ai" and m.get("tool_calls") and m["tool_calls"][0]["name"] == "list_files"
+            for m in final_snapshot["messages"]
+        )
+        assert any(
+            m["role"] == "tool" and m.get("name") == "list_files"
+            for m in final_snapshot["messages"]
+        )

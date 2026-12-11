@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
@@ -15,6 +16,7 @@ class Store:
     def __init__(self, path: Path):
         self.db = sqlite3.connect(path)
         self.db.row_factory = sqlite3.Row
+        self.listeners: list[Callable[[str, str], None]] = []
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS tasks (
@@ -45,6 +47,10 @@ class Store:
     def close(self):
         self.db.close()
 
+    def _notify(self, task_id: str, scope: str = "state"):
+        for listener in list(self.listeners):
+            listener(task_id, scope)
+
     def create(self, task_id: str, goal: str):
         with self.db:
             self.db.execute(
@@ -52,6 +58,7 @@ class Store:
                 (task_id, goal, Status.RUNNING, now(), now()),
             )
             self._event(task_id, "created", {"goal": goal})
+        self._notify(task_id, "task")
 
     def task(self, task_id: str) -> dict:
         row = self.db.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
@@ -69,6 +76,7 @@ class Store:
                 (status, error, now(), task_id),
             )
             self._event(task_id, "status", {"status": status, "error": error})
+        self._notify(task_id, "task")
 
     def stop(self, task_id: str):
         task = self.task(task_id)
@@ -82,10 +90,12 @@ class Store:
                 (Status.STOPPING, now(), task_id),
             )
             self._event(task_id, "stop_requested", {})
+        self._notify(task_id, "task")
 
     def clear_stop(self, task_id: str):
         with self.db:
             self.db.execute("UPDATE tasks SET stop_requested=0 WHERE id=?", (task_id,))
+        self._notify(task_id, "state")
 
     def add_steer(self, task_id: str, text: str):
         if self.task(task_id)["status"] == Status.COMPLETED:
@@ -97,6 +107,7 @@ class Store:
                 (steer_id, task_id, text, now()),
             )
             self._event(task_id, "steer_received", {"id": steer_id, "text": text})
+        self._notify(task_id, "state")
 
     def steers(self, task_id: str) -> list[dict]:
         return [
@@ -107,6 +118,7 @@ class Store:
         ]
 
     def apply_steers(self, task_id: str, ids: list[str]):
+        changed_any = False
         with self.db:
             for steer_id in ids:
                 changed = self.db.execute(
@@ -114,7 +126,10 @@ class Store:
                     (now(), steer_id),
                 ).rowcount
                 if changed:
+                    changed_any = True
                     self._event(task_id, "steer_applied", {"id": steer_id})
+        if changed_any:
+            self._notify(task_id, "state")
 
     def _event(self, task_id: str, kind: str, data: dict):
         self.db.execute(
@@ -125,6 +140,7 @@ class Store:
     def event(self, task_id: str, kind: str, data: dict):
         with self.db:
             self._event(task_id, kind, data)
+        self._notify(task_id, "task" if kind == "model_finished" else "state")
 
     def events(self, task_id: str) -> list[dict]:
         return [
@@ -144,6 +160,7 @@ class Store:
                     seconds,
                 ),
             )
+        self._notify(task_id, "state")
 
     def metrics(self, task_id: str) -> dict:
         return dict(
@@ -179,6 +196,7 @@ class Store:
                     json.dumps(plan),
                 ),
             )
+        self._notify(task_id, "state")
 
     def reprepare(self, task_id: str, call_id: str, plan: dict):
         with self.db:
@@ -187,6 +205,7 @@ class Store:
                 "WHERE task_id=? AND call_id=?",
                 (json.dumps(plan), task_id, call_id),
             )
+        self._notify(task_id, "state")
 
     def fail_operation(self, task_id: str, call_id: str, error: str):
         with self.db:
@@ -194,6 +213,7 @@ class Store:
                 "UPDATE operations SET status='failed',result=? WHERE task_id=? AND call_id=?",
                 (error, task_id, call_id),
             )
+        self._notify(task_id, "state")
 
     def finish(self, task_id: str, call_id: str, result: str):
         with self.db:
@@ -201,11 +221,13 @@ class Store:
                 "UPDATE operations SET status='completed',result=? WHERE task_id=? AND call_id=?",
                 (result, task_id, call_id),
             )
+        self._notify(task_id, "state")
 
     def operations(self, task_id: str) -> list[dict]:
         return [
-            dict(r)
+            dict(r) | {"args": json.loads(r["args"])}
             for r in self.db.execute(
-                "SELECT call_id,name,status,result FROM operations WHERE task_id=?", (task_id,)
+                "SELECT call_id,name,args,status,result FROM operations WHERE task_id=?",
+                (task_id,),
             )
         ]

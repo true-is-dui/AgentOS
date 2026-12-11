@@ -1,9 +1,10 @@
 import fcntl
+import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
@@ -14,6 +15,17 @@ from agentos.runtime import RunService
 from agentos.store import Store
 
 STATIC = Path(__file__).parent / "static"
+SSE_HEADERS = {
+    "Cache-Control": "no-cache",
+    "Connection": "keep-alive",
+    "X-Accel-Buffering": "no",
+}
+
+
+def _sse_frame(event: str, payload: object) -> str:
+    if event == "ping":
+        return ": keepalive\n\n"
+    return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
 def create_app(settings: Settings | None = None, model_factory=None, tool_factory=None):
@@ -59,8 +71,21 @@ def create_app(settings: Settings | None = None, model_factory=None, tool_factor
 
     @app.get("/api/tasks")
     async def tasks(request: Request):
+        return request.app.state.service.list_tasks()
+
+    @app.get("/api/stream")
+    async def stream_tasks(request: Request):
         service = request.app.state.service
-        return [t | {"metrics": service.store.metrics(t["id"])} for t in service.store.tasks()]
+
+        async def generate():
+            async for event, payload in service.stream_tasks():
+                if await request.is_disconnected():
+                    break
+                yield _sse_frame(event, payload)
+
+        return StreamingResponse(
+            generate(), media_type="text/event-stream", headers=SSE_HEADERS
+        )
 
     @app.post("/api/tasks", status_code=201)
     async def create(body: CreateTask, request: Request):
@@ -69,6 +94,21 @@ def create_app(settings: Settings | None = None, model_factory=None, tool_factor
     @app.get("/api/tasks/{task_id}")
     async def detail(task_id: str, request: Request):
         return await request.app.state.service.detail(task_id)
+
+    @app.get("/api/tasks/{task_id}/stream")
+    async def stream_task(task_id: str, request: Request):
+        service = request.app.state.service
+        service.store.task(task_id)
+
+        async def generate():
+            async for event, payload in service.stream_task(task_id):
+                if await request.is_disconnected():
+                    break
+                yield _sse_frame(event, payload)
+
+        return StreamingResponse(
+            generate(), media_type="text/event-stream", headers=SSE_HEADERS
+        )
 
     @app.post("/api/tasks/{task_id}/stop")
     async def stop(task_id: str, request: Request):

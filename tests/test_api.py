@@ -36,3 +36,20 @@ def test_unconfigured_model_has_actionable_error(tmp_path):
         assert response.status_code == 409
         assert "密钥" in response.json()["detail"]
         assert client.get("/api/tasks").json() == []
+
+
+def test_sse_stream_endpoints(tmp_path):
+    settings = Settings(data_dir=tmp_path, _env_file=None)
+    app = create_app(settings, lambda: ScriptedModel(responses=[AIMessage(content="完成")]))
+    with TestClient(app) as client:
+        assert client.get("/api/tasks/missing/stream").status_code == 404
+        task_id = client.post("/api/tasks", json={"goal": "流式测试"}).json()["id"]
+        with client.stream("GET", f"/api/tasks/{task_id}/stream") as response:
+            assert response.status_code == 200
+            assert response.headers["content-type"].startswith("text/event-stream")
+            seen_snapshot = False
+            for line in response.iter_lines():
+                if line.startswith("event: snapshot"):
+                    seen_snapshot = True
+                    break
+            assert seen_snapshot

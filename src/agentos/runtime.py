@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from langchain.agents import AgentState, create_agent
 from langchain.agents.middleware import AgentMiddleware, hook_config
-from langchain_core.messages import HumanMessage, ToolMessage
+from langchain_core.messages import AIMessageChunk, HumanMessage, ToolMessage
 from langchain_openai import ChatOpenAI
 from langgraph.types import Command, interrupt
 
@@ -32,6 +32,37 @@ SYSTEM_PROMPT = """你是项目资料整理助手，使用工具完成真实文�
 
 class RunState(AgentState):
     applied_steers: NotRequired[list[str]]
+
+
+def _extract_text(content) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts: list[str] = []
+        for item in content:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict) and isinstance(item.get("text"), str):
+                parts.append(item["text"])
+        return "".join(parts)
+    return ""
+
+
+class _Subscriber:
+    def __init__(self):
+        self.queue: asyncio.Queue[tuple[str, dict] | None] = asyncio.Queue()
+        self.dirty = False
+
+    def mark_dirty(self):
+        if not self.dirty:
+            self.dirty = True
+            self.queue.put_nowait(("dirty", {}))
+
+    def push(self, event: str, payload: dict):
+        self.queue.put_nowait((event, payload))
+
+    def close(self):
+        self.queue.put_nowait(None)
 
 
 class ControlMiddleware(AgentMiddleware):
@@ -179,6 +210,24 @@ class RunService:
         self.graphs = {}
         self.workers: dict[str, asyncio.Task] = {}
         self.command_lock = asyncio.Lock()
+        self.task_subscribers: dict[str, set[_Subscriber]] = {}
+        self.global_subscribers: set[_Subscriber] = set()
+        self.streaming_text: dict[str, str] = {}
+        self.store.listeners.append(self._on_store_change)
+
+    def _on_store_change(self, task_id: str, scope: str):
+        for sub in list(self.task_subscribers.get(task_id, ())):
+            sub.mark_dirty()
+        if scope == "task":
+            for sub in list(self.global_subscribers):
+                sub.mark_dirty()
+
+    def _publish_task(self, task_id: str, event: str, payload: dict):
+        for sub in list(self.task_subscribers.get(task_id, ())):
+            sub.push(event, payload)
+
+    def list_tasks(self) -> list[dict]:
+        return [t | {"metrics": self.store.metrics(t["id"])} for t in self.store.tasks()]
 
     def _model(self):
         if not self.settings.key():
@@ -239,7 +288,25 @@ class RunService:
         try:
             graph = self.graph(task_id)
             while True:
-                await graph.ainvoke(value, self.config(task_id))
+                self.streaming_text.pop(task_id, None)
+                async for mode, chunk in graph.astream(
+                    value, self.config(task_id), stream_mode=["messages", "updates"]
+                ):
+                    if mode == "messages":
+                        msg, meta = chunk
+                        if meta.get("langgraph_node") == "model" and isinstance(
+                            msg, AIMessageChunk
+                        ):
+                            text = _extract_text(msg.content)
+                            if text:
+                                self.streaming_text[task_id] = (
+                                    self.streaming_text.get(task_id, "") + text
+                                )
+                                self._publish_task(task_id, "token", {"text": text})
+                    elif mode == "updates" and isinstance(chunk, dict):
+                        if "model" in chunk and self.streaming_text.pop(task_id, ""):
+                            self._publish_task(task_id, "token_end", {})
+                        self._on_store_change(task_id, "state")
                 state = await graph.aget_state(self.config(task_id))
                 if state.interrupts:
                     waiting = any(i.value.get("kind") == "ask_user" for i in state.interrupts)
@@ -269,6 +336,9 @@ class RunService:
                 else str(exc)
             )
             self.store.transition(task_id, Status.FAILED, error=error[:2000])
+        finally:
+            if self.streaming_text.pop(task_id, ""):
+                self._publish_task(task_id, "token_end", {})
 
     def _pending(self, task_id, state):
         applied = state.values.get("applied_steers", [])
@@ -339,14 +409,35 @@ class RunService:
             ),
             None,
         )
-        messages = [
-            {"role": m.type, "content": m.content}
-            for m in raw_messages
-            if m.type in ("human", "ai") and m.content
-        ]
+        messages = []
+        for m in raw_messages:
+            if m.type == "human" and m.content:
+                messages.append({"role": "human", "content": m.content})
+            elif m.type == "ai":
+                tool_calls = [
+                    {
+                        "id": tc.get("id", ""),
+                        "name": tc.get("name", ""),
+                        "args": tc.get("args", {}),
+                    }
+                    for tc in (getattr(m, "tool_calls", None) or [])
+                ]
+                if m.content or tool_calls:
+                    messages.append({"role": "ai", "content": m.content, "tool_calls": tool_calls})
+            elif m.type == "tool":
+                messages.append(
+                    {
+                        "role": "tool",
+                        "name": getattr(m, "name", "") or "",
+                        "tool_call_id": getattr(m, "tool_call_id", "") or "",
+                        "status": getattr(m, "status", "success") or "success",
+                        "content": str(m.content)[:8000],
+                    }
+                )
         return task | {
             "question": question,
             "messages": messages,
+            "streaming_text": self.streaming_text.get(task_id, ""),
             "steers": self.store.steers(task_id),
             "events": self.store.events(task_id),
             "metrics": self.store.metrics(task_id),
@@ -355,7 +446,68 @@ class RunService:
             "checkpoint_id": checkpoint_id,
         }
 
+    async def stream_task(self, task_id: str):
+        self.store.task(task_id)
+        sub = _Subscriber()
+        subscribers = self.task_subscribers.setdefault(task_id, set())
+        subscribers.add(sub)
+        try:
+            yield ("snapshot", await self.detail(task_id))
+            while True:
+                try:
+                    item = await asyncio.wait_for(sub.queue.get(), timeout=15.0)
+                except TimeoutError:
+                    yield ("ping", {})
+                    continue
+                if item is None:
+                    break
+                event, payload = item
+                if event == "dirty":
+                    should_close = False
+                    while not sub.queue.empty():
+                        queued = sub.queue.get_nowait()
+                        if queued is None:
+                            should_close = True
+                            break
+                        q_event, q_payload = queued
+                        if q_event != "dirty":
+                            yield (q_event, q_payload)
+                    if should_close:
+                        break
+                    sub.dirty = False
+                    yield ("snapshot", await self.detail(task_id))
+                else:
+                    yield (event, payload)
+        finally:
+            subscribers.discard(sub)
+            if not subscribers:
+                self.task_subscribers.pop(task_id, None)
+
+    async def stream_tasks(self):
+        sub = _Subscriber()
+        self.global_subscribers.add(sub)
+        try:
+            yield ("tasks", self.list_tasks())
+            while True:
+                try:
+                    item = await asyncio.wait_for(sub.queue.get(), timeout=15.0)
+                except TimeoutError:
+                    yield ("ping", {})
+                    continue
+                if item is None:
+                    break
+                await asyncio.sleep(0.05)
+                sub.dirty = False
+                yield ("tasks", self.list_tasks())
+        finally:
+            self.global_subscribers.discard(sub)
+
     async def close(self):
+        for subscribers in list(self.task_subscribers.values()):
+            for sub in list(subscribers):
+                sub.close()
+        for sub in list(self.global_subscribers):
+            sub.close()
         active = [worker for worker in self.workers.values() if not worker.done()]
         for worker in active:
             worker.cancel()
