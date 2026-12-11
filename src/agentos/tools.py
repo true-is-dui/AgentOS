@@ -37,6 +37,9 @@ def create_tools(workspace: Workspace):
     @tool
     async def render_pdf(source: str, destination: str, runtime: ToolRuntime) -> str:
         """使用 WeasyPrint 将已有 Markdown 报告转换成 PDF，支持中文和表格。"""
+        reused = workspace.reuse_pdf(runtime.tool_call_id, source, destination)
+        if reused is not None:
+            return reused
         data = await asyncio.to_thread(workspace.render, workspace.read(source))
         return workspace.pdf(runtime.tool_call_id, source, destination, data)
 

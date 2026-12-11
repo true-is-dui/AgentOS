@@ -92,30 +92,54 @@ class Workspace:
     def _verify(self, hashes: dict) -> bool:
         return all(digest(self.path(name)) == value for name, value in hashes.items())
 
-    def _operation(self, call_id: str, name: str, args: dict, before: dict, after: dict, action):
+    def _reuse_or_recover(self, call_id: str, name: str, args: dict) -> str | None:
+        operation = self.store.operation(self.task_id, call_id)
+        if not operation:
+            return None
+        if operation["name"] != name or operation["args"] != args:
+            raise Conflict("同一工具调用标识对应了不同操作")
+        if operation["status"] == "completed":
+            # Later operations may legitimately have changed these paths.
+            self.store.event(
+                self.task_id,
+                "operation_reused",
+                {
+                    "call_id": call_id,
+                    "files_match": self._verify(operation["plan"]["after"]),
+                },
+            )
+            return operation["result"]
+        before, after = operation["plan"]["before"], operation["plan"]["after"]
+        if self._verify(after):
+            result = json.dumps({"operation": name, "paths": list(after)}, ensure_ascii=False)
+            self.store.finish(self.task_id, call_id, result)
+            self.store.event(self.task_id, "operation_recovered", {"call_id": call_id})
+            return result
+        if not self._verify(before):
+            raise Conflict("文件状态与操作记录冲突，请检查工作区后再继续")
+        return None
+
+    def _operation(
+        self,
+        call_id: str,
+        name: str,
+        args: dict,
+        before: dict,
+        after: dict,
+        action,
+        *,
+        update_after: bool = False,
+    ):
+        reused = self._reuse_or_recover(call_id, name, args)
+        if reused is not None:
+            return reused
         operation = self.store.operation(self.task_id, call_id)
         if operation:
-            if operation["name"] != name or operation["args"] != args:
-                raise Conflict("同一工具调用标识对应了不同操作")
-            if operation["status"] == "completed":
-                # Later operations may legitimately have changed these paths.
-                self.store.event(
-                    self.task_id,
-                    "operation_reused",
-                    {
-                        "call_id": call_id,
-                        "files_match": self._verify(operation["plan"]["after"]),
-                    },
-                )
-                return operation["result"]
-            before, after = operation["plan"]["before"], operation["plan"]["after"]
-            if self._verify(after):
-                result = json.dumps({"operation": name, "paths": list(after)}, ensure_ascii=False)
-                self.store.finish(self.task_id, call_id, result)
-                self.store.event(self.task_id, "operation_recovered", {"call_id": call_id})
-                return result
-            if not self._verify(before):
-                raise Conflict("文件状态与操作记录冲突，请检查工作区后再继续")
+            before = operation["plan"]["before"]
+            if update_after:
+                self.store.update_plan(self.task_id, call_id, {"before": before, "after": after})
+            else:
+                after = operation["plan"]["after"]
         else:
             self.store.prepare(
                 self.task_id, call_id, name, args, {"before": before, "after": after}
@@ -159,23 +183,29 @@ class Workspace:
             lambda: self._atomic_write(target, data),
         )
 
-    def pdf(self, call_id: str, source: str, destination: str, data: bytes | None = None) -> str:
+    def reuse_pdf(self, call_id: str, source: str, destination: str) -> str | None:
         if not destination.endswith(".pdf") or source == destination:
             raise ValueError("PDF 输出路径必须以 .pdf 结尾")
+        self.path(destination)
+        return self._reuse_or_recover(
+            call_id, "render_pdf", {"source": source, "destination": destination}
+        )
+
+    def pdf(self, call_id: str, source: str, destination: str, data: bytes | None = None) -> str:
+        reused = self.reuse_pdf(call_id, source, destination)
+        if reused is not None:
+            return reused
         target = self.path(destination)
-        args = {"source": source, "destination": destination}
-        previous = self.store.operation(self.task_id, call_id)
-        if previous and previous["status"] == "completed":
-            return self._operation(call_id, "render_pdf", args, {}, {}, lambda: None)
         if data is None:
             data = self.render(self.read(source))
         return self._operation(
             call_id,
             "render_pdf",
-            args,
+            {"source": source, "destination": destination},
             {destination: digest(target)},
             {destination: hashlib.sha256(data).hexdigest()},
             lambda: self._atomic_write(target, data),
+            update_after=True,
         )
 
     @staticmethod

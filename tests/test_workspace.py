@@ -73,3 +73,53 @@ def test_pdf_and_text_search(workspace):
     workspace.pdf("pdf", "report.md", "report.pdf")
     assert workspace.path("report.pdf").read_bytes().startswith(b"%PDF")
     assert workspace.pdf("pdf", "report.md", "report.pdf")
+
+
+async def test_render_pdf_tool_reuses_completed_without_rerender(workspace, monkeypatch):
+    from types import SimpleNamespace
+
+    from agentos.tools import create_tools
+
+    workspace.write("text", "report.md", "# 报告\n")
+    expected = workspace.pdf("pdf-1", "report.md", "report.pdf", data=b"%PDF-1.4\nfirst")
+    workspace.path("report.md").unlink()
+
+    def fail_render(_source):
+        raise AssertionError("已完成操作重放时不应重新渲染 PDF")
+
+    monkeypatch.setattr(workspace, "render", fail_render)
+    render_tool = next(t for t in create_tools(workspace) if t.name == "render_pdf")
+    reused = await render_tool.coroutine(
+        source="report.md",
+        destination="report.pdf",
+        runtime=SimpleNamespace(tool_call_id="pdf-1"),
+    )
+    assert reused == expected
+
+
+def test_prepared_pdf_replay_accepts_fresh_render_bytes_and_still_detects_conflict(workspace):
+    workspace.write("text", "report.md", "# 报告\n")
+    workspace.store.prepare(
+        "test",
+        "pdf-2",
+        "render_pdf",
+        {"source": "report.md", "destination": "report.pdf"},
+        {"before": {"report.pdf": None}, "after": {"report.pdf": "older-render-digest"}},
+    )
+    fresh = b"%PDF-1.4\nrerendered-bytes"
+    workspace.pdf("pdf-2", "report.md", "report.pdf", data=fresh)
+    assert workspace.path("report.pdf").read_bytes() == fresh
+    operation = workspace.store.operation("test", "pdf-2")
+    assert operation["status"] == "completed"
+    assert operation["plan"]["after"]["report.pdf"] == hashlib.sha256(fresh).hexdigest()
+
+    workspace.store.prepare(
+        "test",
+        "pdf-3",
+        "render_pdf",
+        {"source": "report.md", "destination": "other.pdf"},
+        {"before": {"other.pdf": None}, "after": {"other.pdf": "expected-digest"}},
+    )
+    workspace.path("other.pdf").write_bytes(b"%PDF-1.4\nexternal-change")
+    with pytest.raises(Conflict):
+        workspace.pdf("pdf-3", "report.md", "other.pdf", data=b"%PDF-1.4\nfresh")

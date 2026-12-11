@@ -180,6 +180,13 @@ class Store:
                 ),
             )
 
+    def update_plan(self, task_id: str, call_id: str, plan: dict):
+        with self.db:
+            self.db.execute(
+                "UPDATE operations SET plan=? WHERE task_id=? AND call_id=?",
+                (json.dumps(plan), task_id, call_id),
+            )
+
     def finish(self, task_id: str, call_id: str, result: str):
         with self.db:
             self.db.execute(
