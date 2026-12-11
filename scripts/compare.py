@@ -161,22 +161,53 @@ async def trial(settings, mode):
             store.close()
 
 
+def summarize(results: list[dict]) -> dict[str, dict]:
+    summary = {}
+    for mode in ("baseline", "enhanced"):
+        group = [r for r in results if r["mode"] == mode]
+        if not group:
+            continue
+        count = len(group)
+        successes = sum(1 for r in group if r["success"])
+        summary[mode] = {
+            "trials": count,
+            "successes": successes,
+            "completion_rate": round(successes / count, 4),
+            "avg_elapsed_seconds": round(sum(r["elapsed_seconds"] for r in group) / count, 3),
+            "avg_after_intervention_seconds": round(
+                sum(r["after_intervention_seconds"] for r in group) / count, 3
+            ),
+            "avg_model_calls": round(sum(r["model_calls"] for r in group) / count, 2),
+            "avg_input_tokens": round(sum(r["input_tokens"] for r in group) / count, 1),
+            "avg_output_tokens": round(sum(r["output_tokens"] for r in group) / count, 1),
+        }
+    return summary
+
+
 async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="test-results/comparison.json")
+    parser.add_argument("--trials", type=int, default=1)
     args = parser.parse_args()
+    if args.trials < 1:
+        raise ValueError("--trials 必须大于等于 1")
     settings = Settings()
-    settings.data_dir = settings.data_dir / "comparisons" / str(uuid4())
-    results = [await trial(settings, mode) for mode in ("baseline", "enhanced")]
+    base_dir = settings.data_dir / "comparisons" / str(uuid4())
+    results = []
+    for index in range(1, args.trials + 1):
+        trial_settings = settings.model_copy(update={"data_dir": base_dir / f"trial-{index}"})
+        for mode in ("baseline", "enhanced"):
+            results.append({"trial": index} | await trial(trial_settings, mode))
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(
         json.dumps(
             {
                 "model": settings.model,
-                "trials_per_mode": 1,
+                "trials_per_mode": args.trials,
                 "goal": GOAL,
                 "steer": STEER,
+                "summary": summarize(results),
                 "results": results,
             },
             ensure_ascii=False,
