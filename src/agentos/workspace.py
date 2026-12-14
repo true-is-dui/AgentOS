@@ -90,7 +90,10 @@ class Workspace:
             Path(temporary).unlink(missing_ok=True)
 
     def _verify(self, hashes: dict) -> bool:
-        return all(digest(self.path(name)) == value for name, value in hashes.items())
+        return all(
+            (not self.path(name).exists()) if value is None else digest(self.path(name)) == value
+            for name, value in hashes.items()
+        )
 
     def _reuse_or_recover(self, call_id: str, name: str, args: dict) -> str | None:
         operation = self.store.operation(self.task_id, call_id)
@@ -196,19 +199,29 @@ class Workspace:
             call_id, "render_pdf", {"source": source, "destination": destination}
         )
 
-    def pdf(self, call_id: str, source: str, destination: str, data: bytes | None = None) -> str:
+    def pdf(
+        self,
+        call_id: str,
+        source: str,
+        destination: str,
+        data: bytes | None = None,
+        expected: dict | None = None,
+    ) -> str:
         reused = self.reuse_pdf(call_id, source, destination)
         if reused is not None:
             return reused
         target = self.path(destination)
         if data is None:
             data = self.render(self.read(source))
+        if expected is not None and not self._verify(expected):
+            raise Conflict("PDF 渲染期间源文件或目标文件发生修改，请检查工作区后再继续")
+        before = expected or {destination: digest(target)}
         return self._operation(
             call_id,
             "render_pdf",
             {"source": source, "destination": destination},
-            {destination: digest(target)},
-            {destination: hashlib.sha256(data).hexdigest()},
+            before,
+            before | {destination: hashlib.sha256(data).hexdigest()},
             lambda: self._atomic_write(target, data),
             update_after=True,
         )

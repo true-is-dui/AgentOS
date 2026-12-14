@@ -132,3 +132,45 @@ def test_failed_write_marks_operation_failed_instead_of_prepared(workspace):
     operation = workspace.store.operation("test", "bad-write")
     assert operation["status"] == "failed"
     assert operation["result"]
+
+
+@pytest.mark.parametrize("changed", ["report.md", "report.pdf"])
+async def test_pdf_render_rejects_external_changes(workspace, monkeypatch, changed):
+    from types import SimpleNamespace
+
+    from agentos.tools import create_tools
+
+    workspace.path("report.md").write_text("原始正文")
+
+    def render(_):
+        workspace.path(changed).write_text("外部修改")
+        return b"%PDF-original"
+
+    monkeypatch.setattr(workspace, "render", render)
+    render_tool = next(t for t in create_tools(workspace) if t.name == "render_pdf")
+    with pytest.raises(Conflict, match="渲染期间"):
+        await render_tool.coroutine(
+            source="report.md",
+            destination="report.pdf",
+            runtime=SimpleNamespace(tool_call_id="pdf"),
+        )
+    assert workspace.read(changed) == "外部修改"
+
+
+def test_prepared_move_rejects_external_directory_at_destination(workspace):
+    workspace.path("source.md").write_text("资料")
+    original = hashlib.sha256("资料".encode()).hexdigest()
+    workspace.store.prepare(
+        "test",
+        "move",
+        "move_file",
+        {"source": "source.md", "destination": "target.md"},
+        {
+            "before": {"source.md": original, "target.md": None},
+            "after": {"source.md": None, "target.md": original},
+        },
+    )
+    workspace.path("target.md").mkdir()
+    with pytest.raises(Conflict):
+        workspace.move("move", "source.md", "target.md")
+    assert workspace.read("source.md") == "资料"

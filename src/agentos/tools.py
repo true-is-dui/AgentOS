@@ -5,7 +5,7 @@ from langchain.tools import ToolRuntime, tool
 from langgraph.types import interrupt
 
 from agentos.domain import Question
-from agentos.workspace import Workspace
+from agentos.workspace import Workspace, digest
 
 
 def create_tools(workspace: Workspace):
@@ -40,8 +40,12 @@ def create_tools(workspace: Workspace):
         reused = workspace.reuse_pdf(runtime.tool_call_id, source, destination)
         if reused is not None:
             return reused
+        expected = {
+            source: digest(workspace.path(source)),
+            destination: digest(workspace.path(destination)),
+        }
         data = await asyncio.to_thread(workspace.render, workspace.read(source))
-        return workspace.pdf(runtime.tool_call_id, source, destination, data)
+        return workspace.pdf(runtime.tool_call_id, source, destination, data, expected)
 
     @tool(args_schema=Question)
     async def ask_user(
