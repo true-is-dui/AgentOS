@@ -132,7 +132,8 @@ class ControlMiddleware(AgentMiddleware):
         async with self.tool_lock:
             call = request.tool_call
             batch = request.state["messages"][-1].tool_calls
-            if call["name"] != "ask_user" and any(t["name"] == "ask_user" for t in batch):
+            question = next((t for t in batch if t["name"] == "ask_user"), None)
+            if question and call["id"] != question["id"]:
                 self.store.event(
                     self.task_id,
                     "tool_skipped",
@@ -310,8 +311,12 @@ class RunService:
                 state = await graph.aget_state(self.config(task_id))
                 if state.interrupts:
                     waiting = any(i.value.get("kind") == "ask_user" for i in state.interrupts)
-                    if waiting:
-                        self.store.clear_stop(task_id)
+                    if self.store.task(task_id)["stop_requested"]:
+                        self.store.transition(task_id, Status.STOPPED)
+                        break
+                    if waiting and self._pending(task_id, state):
+                        value = self._supersede_questions(task_id, state)
+                        continue
                     self.store.transition(task_id, Status.WAITING if waiting else Status.STOPPED)
                     break
                 if self.store.task(task_id)["stop_requested"]:
@@ -344,6 +349,28 @@ class RunService:
         applied = state.values.get("applied_steers", [])
         return any(s["id"] not in applied for s in self.store.steers(task_id))
 
+    def _supersede_questions(self, task_id, state):
+        for item in state.interrupts:
+            self.store.event(
+                task_id,
+                "tool_skipped",
+                {
+                    "name": "ask_user",
+                    "call_id": item.value.get("call_id"),
+                    "interrupt_id": item.id,
+                    "reason": "steer",
+                },
+            )
+        return Command(resume={i.id: {"superseded": True} for i in state.interrupts})
+
+    def _saved_answers(self, task_id, questions):
+        ids = {item.id for item in questions}
+        return {
+            event["data"]["interrupt_id"]: event["data"]["answer"]
+            for event in self.store.events(task_id)
+            if event["kind"] == "answer" and event["data"]["interrupt_id"] in ids
+        }
+
     async def continue_task(self, task_id: str, answer=None, interrupt_id=None):
         async with self.command_lock:
             task = self.store.task(task_id)
@@ -358,12 +385,23 @@ class RunService:
             if state.interrupts:
                 questions = [i for i in state.interrupts if i.value.get("kind") == "ask_user"]
                 if questions:
-                    if answer is None or interrupt_id not in {i.id for i in questions}:
+                    if answer is None and task["status"] in (Status.STOPPED, Status.FAILED):
+                        self.store.clear_stop(task_id)
+                        saved = self._saved_answers(task_id, questions)
+                        if saved:
+                            value = Command(resume=saved)
+                        elif self._pending(task_id, state):
+                            value = self._supersede_questions(task_id, state)
+                        else:
+                            self.store.transition(task_id, Status.WAITING)
+                            return
+                    elif answer is None or interrupt_id not in {i.id for i in questions}:
                         raise Conflict("请回答当前问题，问题标识已变化或未提供")
-                    value = Command(resume={interrupt_id: answer})
-                    self.store.event(
-                        task_id, "answer", {"interrupt_id": interrupt_id, "answer": answer}
-                    )
+                    else:
+                        value = Command(resume={interrupt_id: answer})
+                        self.store.event(
+                            task_id, "answer", {"interrupt_id": interrupt_id, "answer": answer}
+                        )
                 else:
                     value = Command(resume={i.id: True for i in state.interrupts})
             else:
@@ -398,14 +436,14 @@ class RunService:
         return interrupts, messages, checkpoint_id
 
     async def detail(self, task_id: str) -> dict:
-        task = self.store.task(task_id)
+        self.store.task(task_id)
         interrupts, raw_messages, checkpoint_id = await self._snapshot(task_id)
+        task = self.store.task(task_id)
         question = next(
             (
                 dict(i.value, interrupt_id=i.id)
                 for i in interrupts
-                if isinstance(getattr(i, "value", None), dict)
-                and i.value.get("kind") == "ask_user"
+                if isinstance(getattr(i, "value", None), dict) and i.value.get("kind") == "ask_user"
             ),
             None,
         )
@@ -435,7 +473,7 @@ class RunService:
                     }
                 )
         return task | {
-            "question": question,
+            "question": question if task["status"] == Status.WAITING else None,
             "messages": messages,
             "streaming_text": self.streaming_text.get(task_id, ""),
             "steers": self.store.steers(task_id),

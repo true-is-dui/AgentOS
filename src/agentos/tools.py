@@ -44,16 +44,21 @@ def create_tools(workspace: Workspace):
         return workspace.pdf(runtime.tool_call_id, source, destination, data)
 
     @tool(args_schema=Question)
-    async def ask_user(question: str, options: list[str], recommended: str) -> str:
+    async def ask_user(
+        question: str, options: list[str], recommended: str, runtime: ToolRuntime
+    ) -> str:
         """遇到影响结果的关键歧义时询问用户。提供2到3项候选及推荐项，支持自定义答案。"""
         answer = interrupt(
             {
                 "kind": "ask_user",
+                "call_id": runtime.tool_call_id,
                 "question": question,
                 "options": options,
                 "recommended": recommended,
             }
         )
+        if isinstance(answer, dict) and answer.get("superseded"):
+            return "问题发布前收到新要求，旧问题已跳过。请根据最新要求重新决策。"
         return str(answer)
 
     return [list_files, search_files, read_file, move_file, write_file, render_pdf, ask_user]

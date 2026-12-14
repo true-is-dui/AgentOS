@@ -9,6 +9,161 @@ from agentos.domain import Conflict
 from agentos.tools import create_tools
 
 
+@pytest.mark.parametrize("stop,steer", [(True, False), (False, True), (True, True)])
+async def test_control_before_question_publication(tmp_path, stop, steer):
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    async def delayed_question(messages):
+        entered.set()
+        await release.wait()
+        return call(
+            "ask_user",
+            {
+                "question": "清理范围？",
+                "options": ["仅 tmp", "保留全部"],
+                "recommended": "仅 tmp",
+            },
+        )
+
+    model = ScriptedModel(responses=[delayed_question, AIMessage(content="保留全部")])
+    async with service_at(tmp_path, model) as service:
+        task_id = (await service.create("清理资料"))["id"]
+        await asyncio.wait_for(entered.wait(), 5)
+        if stop:
+            service.store.stop(task_id)
+        if steer:
+            service.store.add_steer(task_id, "取消清理，仅读取资料")
+        release.set()
+        detail = await settled(service, task_id)
+        if stop:
+            assert detail["status"] == "stopped"
+            assert detail["question"] is None
+            await service.continue_task(task_id)
+            detail = await settled(service, task_id)
+        if steer:
+            assert detail["status"] == "completed", detail["error"]
+            assert detail["question"] is None
+            assert "取消清理" in str(model.seen[-1])
+            assert not detail["operations"]
+        else:
+            assert detail["status"] == "waiting", detail["error"]
+            await service.continue_task(task_id, "保留全部", detail["question"]["interrupt_id"])
+            assert (await settled(service, task_id))["status"] == "completed"
+
+
+@pytest.mark.parametrize("stop", [False, True])
+async def test_control_during_question_checkpoint_read(tmp_path, stop):
+    model = ScriptedModel(
+        responses=[
+            call(
+                "ask_user",
+                {
+                    "question": "清理范围？",
+                    "options": ["仅 tmp", "保留全部"],
+                    "recommended": "仅 tmp",
+                },
+            ),
+            AIMessage(content="取消清理"),
+        ]
+    )
+    async with service_at(tmp_path, model) as service:
+        task_id = (await service.create("清理"))["id"]
+        graph = service.graph(task_id)
+        original = graph.aget_state
+        injected = False
+
+        async def inject(config, **kwargs):
+            nonlocal injected
+            state = await original(config, **kwargs)
+            if state.interrupts and not injected:
+                injected = True
+                service.store.add_steer(task_id, "取消清理")
+                if stop:
+                    service.store.stop(task_id)
+            return state
+
+        graph.aget_state = inject
+        detail = await settled(service, task_id)
+        if stop:
+            assert detail["status"] == "stopped"
+            assert detail["question"] is None
+            await service.continue_task(task_id)
+            detail = await settled(service, task_id)
+        assert detail["status"] == "completed", detail["error"]
+        assert "取消清理" in str(model.seen[-1])
+
+
+async def test_consecutive_steers_arrive_once_in_order(tmp_path):
+    entered, release = asyncio.Event(), asyncio.Event()
+    instructions = ["使用中文报告", "增加依赖分析", "用部署说明替换依赖分析"]
+
+    async def delayed(messages):
+        entered.set()
+        await release.wait()
+        return AIMessage(content="原决策完成")
+
+    async def revised(messages):
+        delivered = [m.content for m in messages if m.type == "human"][1:]
+        assert delivered == ["追加要求：" + text for text in instructions]
+        return call(
+            "write_file",
+            {
+                "path": "reports/report.md",
+                "content": "# 中文报告\n## 部署说明\n运行本地服务。",
+            },
+        )
+
+    model = ScriptedModel(responses=[delayed, revised, AIMessage(content="完成")])
+    async with service_at(tmp_path, model) as service:
+        task_id = (await service.create("生成报告"))["id"]
+        await entered.wait()
+        for text in instructions:
+            service.store.add_steer(task_id, text)
+        release.set()
+        done = await settled(service, task_id)
+        assert done["status"] == "completed", done["error"]
+        assert len([e for e in done["events"] if e["kind"] == "steer_applied"]) == 3
+        report = service.workspace(task_id).read("reports/report.md")
+        assert "部署说明" in report and "依赖分析" not in report
+
+
+async def test_old_answer_cannot_resume_second_question(tmp_path):
+    question = {"question": "范围？", "options": ["全部", "仅 tmp"], "recommended": "仅 tmp"}
+    model = ScriptedModel(
+        responses=[
+            call("ask_user", question, "q1"),
+            call("ask_user", question, "q2"),
+            AIMessage(content="完成"),
+        ]
+    )
+    async with service_at(tmp_path, model) as service:
+        task_id = (await service.create("整理"))["id"]
+        first = (await settled(service, task_id))["question"]["interrupt_id"]
+        await service.continue_task(task_id, "仅 tmp", first)
+        second = (await settled(service, task_id))["question"]["interrupt_id"]
+        assert first != second
+        with pytest.raises(Conflict):
+            await service.continue_task(task_id, "全部", first)
+        await service.continue_task(task_id, "全部", second)
+        assert (await settled(service, task_id))["status"] == "completed"
+
+
+async def test_accepted_answer_survives_restart_before_graph_resume(tmp_path):
+    question = {"question": "范围？", "options": ["全部", "仅 tmp"], "recommended": "仅 tmp"}
+    async with service_at(tmp_path, ScriptedModel(responses=[call("ask_user", question)])) as s:
+        task_id = (await s.create("整理"))["id"]
+        waiting = await settled(s, task_id)
+        s._launch = lambda *_: None
+        await s.continue_task(task_id, "取消清理", waiting["question"]["interrupt_id"])
+        s.store.add_steer(task_id, "使用中文")
+    model = ScriptedModel(responses=[AIMessage(content="完成")])
+    async with service_at(tmp_path, model) as s:
+        await s.continue_task(task_id)
+        assert (await settled(s, task_id))["status"] == "completed"
+        assert any(m.type == "tool" and m.content == "取消清理" for m in model.seen[0])
+        assert "使用中文" in str(model.seen[0])
+
+
 async def test_stop_continue_preserves_completed_move(tmp_path):
     entered, release = asyncio.Event(), asyncio.Event()
 
