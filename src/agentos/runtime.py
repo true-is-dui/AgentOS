@@ -79,9 +79,11 @@ class ControlMiddleware(AgentMiddleware):
         return [s for s in self.store.steers(self.task_id) if s["id"] not in applied]
 
     def stop_boundary(self):
-        if self.store.task(self.task_id)["stop_requested"]:
-            interrupt({"kind": "stop"})
-            self.store.clear_stop(self.task_id)
+        while self.store.task(self.task_id)["stop_requested"]:
+            token = self.store.stop_token(self.task_id)
+            resumed = interrupt({"kind": "stop", "request_id": token})
+            if resumed == token:
+                self.store.clear_stop(self.task_id)
 
     async def abefore_model(self, state, runtime):
         self.stop_boundary()
@@ -124,6 +126,7 @@ class ControlMiddleware(AgentMiddleware):
                         "seconds": round(elapsed, 3),
                         "content": message.content,
                         "tools": [t["name"] for t in message.tool_calls],
+                        "usage": message.usage_metadata,
                     },
                 )
         return response
@@ -403,7 +406,12 @@ class RunService:
                             task_id, "answer", {"interrupt_id": interrupt_id, "answer": answer}
                         )
                 else:
-                    value = Command(resume={i.id: True for i in state.interrupts})
+                    value = Command(
+                        resume={
+                            i.id: i.value.get("request_id", self.store.stop_token(task_id))
+                            for i in state.interrupts
+                        }
+                    )
             else:
                 # A process restart before an interrupt does not consume a Stop resume.
                 self.store.clear_stop(task_id)

@@ -97,6 +97,11 @@ class Store:
             self.db.execute("UPDATE tasks SET stop_requested=0 WHERE id=?", (task_id,))
         self._notify(task_id, "state")
 
+    def stop_token(self, task_id: str):
+        return self.db.execute(
+            "SELECT MAX(id) FROM events WHERE task_id=? AND kind='stop_requested'", (task_id,)
+        ).fetchone()[0]
+
     def add_steer(self, task_id: str, text: str):
         if self.task(task_id)["status"] == Status.COMPLETED:
             raise Conflict("任务已经完成，请创建新任务")

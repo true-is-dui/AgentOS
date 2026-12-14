@@ -164,6 +164,30 @@ async def test_accepted_answer_survives_restart_before_graph_resume(tmp_path):
         assert "使用中文" in str(model.seen[0])
 
 
+async def test_new_stop_after_continue_is_not_cleared_by_old_resume(tmp_path):
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    async def delayed(messages):
+        entered.set()
+        await release.wait()
+        return call("write_file", {"path": "report.md", "content": "完成"})
+
+    model = ScriptedModel(responses=[delayed, AIMessage(content="完成")])
+    async with service_at(tmp_path, model) as service:
+        task_id = (await service.create("写报告"))["id"]
+        await entered.wait()
+        service.store.stop(task_id)
+        release.set()
+        assert (await settled(service, task_id))["status"] == "stopped"
+        await service.continue_task(task_id)
+        service.store.stop(task_id)
+        again = await settled(service, task_id)
+        assert again["status"] == "stopped", again["error"]
+        assert not again["operations"]
+        await service.continue_task(task_id)
+        assert (await settled(service, task_id))["status"] == "completed"
+
+
 async def test_stop_continue_preserves_completed_move(tmp_path):
     entered, release = asyncio.Event(), asyncio.Event()
 
