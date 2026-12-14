@@ -83,9 +83,11 @@ src/agentos/
   static/         构建输出的 Web 操作台静态资源
 tests/            真实 LangGraph/SQLite 的确定性测试
 scripts/          真实模型演示与效果对照
-docs/             原始选题报告、需求、架构、验证记录
+docs/             选题报告、需求、架构、验证计划与记录、汇报方案
 ```
 
 [需求规格](docs/srs.md)定义验收行为；[架构与调研](docs/architecture.md)解释框架复用、职责边界和恢复语义。完整数据库结构由存储模块和 LangGraph checkpointer 管理，具体 API 由 FastAPI 自动生成。
+
+[验证计划](docs/verification-plan.md)列出控制冲突、文件恢复与真实任务对照的验收方法。[汇报方案](docs/presentation.md)提供八分钟演示安排和问答提纲。
 
 运行 `uv run python scripts/export_openapi.py` 可更新 [OpenAPI 文件](docs/openapi.yaml)。

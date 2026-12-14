@@ -1,8 +1,23 @@
 # AgentOS 原型验证记录
 
-验证日期：2026-12-02。环境：Ubuntu 26.04 / WSL、Python 3.13.15，依赖版本见 uv.lock。真实模型为 `deepseek-flash`，通过官方模型列表确认可用。
+## 2026-12-15　运行控制与前端类型检查
 
-## 静态与确定性验证
+代码版本 `cb92d60`。WSL 下执行 `uv run --offline ruff check .` 和 `uv run --offline pytest -q`，静态检查通过，30 项测试通过。WeasyPrint 提示未来版本需要 HarfBuzz-Subset。前端在 Node.js 24.21.0 下执行 `npm run typecheck` 通过。
+
+另用测试目录中的模拟模型、真实 LangGraph 和临时 SQLite 工作区进行了两次独立复现。两次均在模型开始处理“清理资料”后阻塞响应，待服务接收控制请求，再让模型返回“清理范围？”的 AskUser 调用。
+
+| 控制请求 | 实际观察 | 与[目标行为](srs.md)的差异 |
+| --- | --- | --- |
+| Stop | 状态转为 waiting，出现清理问题 | 预期先停止 |
+| Steer“取消清理，仅读取资料” | 状态转为 waiting，仍出现原问题，要求已接收但尚未注入 | 预期跳过旧问题并重新决策 |
+
+上述两次复现独立于 30 项自动化测试。新版操作台的真实浏览器流程和 DeepSeek 对照未在本轮重跑。后续用例与实验安排见[验证计划](verification-plan.md)。
+
+## 2026-12-02　原型验证
+
+环境：Ubuntu 26.04 / WSL、Python 3.13.15，依赖版本见 uv.lock。真实模型为 `deepseek-flash`，通过官方模型列表确认可用。
+
+### 静态与确定性验证
 
 执行 `uv run ruff check .` 与 `uv run pytest -q`，静态检查通过，23 项测试通过。
 
@@ -21,7 +36,7 @@
 
 当前环境 WeasyPrint 发出 HarfBuzz-Subset 未来版本依赖提示，未影响本次 PDF 生成与中文显示。安装说明已列出对应系统库。
 
-## 真实模型完整演示
+### 真实模型完整演示
 
 执行 `uv run python scripts/live_demo.py`，任务 `1c841793-e682-400f-8f1c-4bf946e2c335`：
 
@@ -33,7 +48,7 @@
 
 该演示之后，根据 PDF 视觉检查改进了表格跨页与 Markdown 引用排版，最终版本再次由浏览器完整验证。
 
-## 真实浏览器验证
+### 真实浏览器验证
 
 执行 `uv run python scripts/browser_smoke.py`，Chromium 159，桌面 1440×1000 与窄屏 390×844。
 
@@ -45,7 +60,7 @@
 
 本地证据：`test-results/browser-smoke.json`、`console-question.png`、`console-stopped.png`、`console-desktop.png`、`console-mobile.png`。输出均由脚本生成，不提交为代码资源。
 
-## 基础 Agent 与增强版本对照
+### 基础 Agent 与增强版本对照
 
 执行 `uv run python scripts/compare.py`，每组一次。两组使用相同模型、系统提示词、工具、初始资料和目标；在首次指定文件移动完成后干预。两组都保留已经实际修改的文件，使用相同的工具错误反馈与调用计量。
 
@@ -62,6 +77,6 @@
 
 原始输出在 `test-results/comparison.json`，包含各项文件验收结果。当前只有一组配对样本，且固定先执行基础组；网络波动、服务端缓存和模型决策差异都会影响耗时及 Token。这些数据记录本次行为，不构成总体完成率或稳定性能提升结论。
 
-## 验证范围
+### 验证范围
 
 已覆盖本机单进程原型和报告中的完整演示。Stop 为安全边界暂停，最长等待受当前模型超时和工具执行时间影响；未测多进程部署、宿主机掉电、任意外部程序同时修改工作区。文件恢复检查针对应用管理的工作区与受控工具，不提供通用文件系统事务。
