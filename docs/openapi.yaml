@@ -44,10 +44,43 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/stream:
+    get:
+      summary: Stream Tasks
+      operationId: stream_tasks_api_stream_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
   /api/tasks/{task_id}:
     get:
       summary: Detail
       operationId: detail_api_tasks__task_id__get
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Task Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/tasks/{task_id}/stream:
+    get:
+      summary: Stream Task
+      operationId: stream_task_api_tasks__task_id__stream_get
       parameters:
       - name: task_id
         in: path

@@ -1,6 +1,6 @@
 # AgentOS 验证计划
 
-[需求规格](srs.md)定义用户可见行为，[架构设计](architecture.md)说明执行边界。[验证记录](validation.md)单独保存实际结果。以下为下一轮开发和验收安排。
+[需求规格](srs.md)定义用户可见行为，[架构设计](architecture.md)说明执行边界。[验证记录](validation.md)单独保存实际结果。以下定义可重复执行的实验协议。
 
 ## 执行顺序
 
@@ -60,4 +60,28 @@
 - 在两组均完成的配对中，报告总耗时、干预后耗时及 Token 的逐对差值与中位数，注明有效对数。另列包含失败的全批消耗。耗时扣除人为等待，Token 计入干预前后所有已返回用量，缺失用量单列。估算费用时列明模型单价、日期与缓存计价方式，缺少计费依据时只报用量。
 - 重复工作分开统计已完成步骤再次执行、相同参数重复调用和用户重复提供的信息。诊断性重读单列。差异反映两套交互流程的整体表现。
 
-当前脚本支持同一任务多轮运行。正式采样前还需补充任务切换、顺序交替、异常样本保存和上述内容检查。现有单对样本独立保留。
+脚本支持三类任务、奇偶轮次交替顺序、异常样本保存、Markdown/PDF 正文核对、逐对差值和全批消耗。事实关键词和禁止章节由确定性检查判定，复杂语义仍需逐份阅读原始报告复核；关键词出现不能单独证明事实表达正确。现有单对样本独立保留。
+
+## 执行命令与原始证据
+
+```bash
+uv run ruff check .
+AGENTOS_EVIDENCE_DIR=test-results/control uv run pytest -q tests/test_runtime.py --junitxml=test-results/control/junit.xml
+uv run python scripts/fault_injection.py --repeats 3 --output test-results/fault-injection
+npm --prefix frontend run build
+uv run python scripts/browser_regression.py --output test-results/browser-regression
+uv run python scripts/plot_evidence.py
+```
+
+故障和浏览器脚本应使用新的输出目录，避免复用旧任务。故障实验保留每次终止位置、SQLite、工作区、前后指纹、inotify 事件及恢复结果。恢复耗时包含新 Python 进程启动与依赖导入。控制实验保留原始事件和模型输入；时间差包含测试主动阻塞，不作为真实模型响应性能结论。浏览器脚本保存截图、录屏、控制台错误、任务详情和下载的 PDF。
+
+以下命令调用真实 DeepSeek，执行前确认计费规模与预算：
+
+```bash
+uv run python scripts/compare.py --trials 3 --budget-usd 2 --output test-results/comparison-current.json
+uv run python scripts/plot_evidence.py --comparison test-results/comparison-current.json
+```
+
+预算账本默认在 `test-results/live-budget.sqlite`，同一批准批次的对照与演示共用。输入按 UTF-8 字节数加协议余量保守预留，输出按 6,000 Token 上限预留；已返回用量按峰时、未命中缓存价格计算预算消耗，实际账单另行核对。失败与超时均保存，不自动补跑或剔除。每组最多 24 次已返回模型调用。
+
+原始数据和图表写入被 Git 忽略的 `test-results/` 与独立任务目录，源码、实验协议和汇总结果进入版本管理。

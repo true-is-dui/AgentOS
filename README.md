@@ -52,20 +52,35 @@ Stop 在安全边界生效，当前模型请求或文件操作可能先完成。
 ```bash
 uv run ruff check .
 uv run pytest -q
+uv run python scripts/fault_injection.py --repeats 3 --output test-results/fault-injection
+uv run python scripts/browser_regression.py --output test-results/browser-regression
+uv run python scripts/plot_evidence.py
 ```
 
-以下脚本实际调用配置的 DeepSeek API，会消耗 Token。前两个要求服务已经启动；对照脚本自行建立独立的数据目录。
+故障实验会强制终止独立测试子进程并使用原检查点恢复，保留 SQLite、文件指纹和进程外文件变化记录。浏览器回归自行启动独立服务，使用确定性流式模型，验证 SSE 重连、任务切换、控制操作及桌面/窄屏预览。重复执行时使用新的输出目录。
+
+以下脚本实际调用配置的 DeepSeek API，会消耗 Token，执行前确认调用规模与预算。前两个要求服务已经启动；对照脚本自行建立独立的数据目录。
 
 ```bash
 uv run python scripts/live_demo.py
 uv run playwright install chromium
 uv run python scripts/browser_smoke.py
-uv run python scripts/compare.py
+uv run python scripts/compare.py --trials 3 --budget-usd 2 --output test-results/comparison-current.json
 ```
 
 - `live_demo.py`：通过 HTTP 执行澄清、Steer、文件操作后停止、继续和报告检查。
 - `browser_smoke.py`：通过真实浏览器操作上述控件，验证刷新恢复、文本预览、PDF、明确需求与窄屏布局。
-- `compare.py`：固定初始资料和目标，在首个文件移动完成后干预；基础组取消执行并用新线程重新提交目标和新增要求，增强组保留检查点继续。
+- `compare.py`：三类任务各三对，交替两组执行顺序，在指定日志移动完成后干预；基础组取消执行并用新线程重新提交目标和新增要求，增强组保留检查点继续。每次保存成功、失败、用量缺失、产物检查和重复操作指标。
+
+计费演示可使用共享预算服务，与对照脚本共用同一个账本：
+
+```bash
+EXPERIMENT_BUDGET_FILE=test-results/live-budget.sqlite EXPERIMENT_BUDGET_USD=2 \
+EXPERIMENT_DATA_DIR=test-results/live-data \
+uv run uvicorn scripts.experiment_budget:create_live_app --factory --host 127.0.0.1 --port 8000
+```
+
+预算按峰时、未命中缓存价格保守预留，默认关闭隐式重试；它是本地实验限额，实际费用以提供方账单为准。实验协议、指标口径与复现命令见[验证计划](docs/verification-plan.md)。
 
 验证结果与截图写入 `test-results/`。实际测量结果及覆盖范围见 [验证记录](docs/validation.md)。
 
@@ -82,7 +97,7 @@ src/agentos/
   demo.py         固定演示资料
   static/         构建输出的 Web 操作台静态资源
 tests/            真实 LangGraph/SQLite 的确定性测试
-scripts/          真实模型演示与效果对照
+scripts/          进程故障、浏览器回归、真实模型对照与证据图表
 docs/             选题报告、需求、架构、验证计划与记录、汇报方案
 ```
 
