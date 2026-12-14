@@ -4,6 +4,8 @@ import json
 import sqlite3
 from pathlib import Path
 
+from langchain_core.utils.function_calling import convert_to_openai_tool
+
 from agentos.domain import Conflict
 from agentos.runtime import ControlMiddleware, RunService
 
@@ -24,14 +26,7 @@ def install_budget(path: Path, limit: float):
         payload = {
             "messages": [m.model_dump(mode="json") for m in request.messages],
             "system": str(request.system_message),
-            "tools": [
-                {
-                    "name": t.name,
-                    "description": t.description,
-                    "schema": t.args_schema.model_json_schema(),
-                }
-                for t in request.tools
-            ],
+            "tools": [convert_to_openai_tool(t) for t in request.tools],
         }
         # UTF-8 byte count plus protocol allowance conservatively bounds input tokens.
         byte_count = len(json.dumps(payload, ensure_ascii=False).encode()) + 16384

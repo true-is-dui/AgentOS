@@ -1,5 +1,5 @@
 import pytest
-from conftest import ScriptedModel, call
+from conftest import ScriptedModel, call, service_at, settled
 from langchain_core.messages import AIMessage
 
 from agentos.config import Settings
@@ -83,3 +83,17 @@ async def test_budget_refuses_request_before_handler_and_keeps_unknown_usage(tmp
     with sqlite3.connect(ledger) as db:
         amount, known = db.execute("SELECT usd,known FROM calls").fetchone()
         assert 0 < amount < 0.02 and known == 0
+
+
+async def test_budget_wraps_real_agent_requests_without_external_calls(tmp_path, monkeypatch):
+    from agentos.runtime import ControlMiddleware
+    from scripts.experiment_budget import install_budget
+
+    monkeypatch.setattr(ControlMiddleware, "awrap_model_call", ControlMiddleware.awrap_model_call)
+    monkeypatch.setattr(RunService, "_model", RunService._model)
+    install_budget(tmp_path / "budget.sqlite", 0.5)
+    model = ScriptedModel(responses=[call("list_files"), AIMessage(content="完成")])
+    async with service_at(tmp_path / "service", model) as service:
+        task_id = (await service.create("读取文件"))["id"]
+        done = await settled(service, task_id)
+        assert done["status"] == "completed", done["error"]
