@@ -1,0 +1,85 @@
+import pytest
+from conftest import ScriptedModel, call
+from langchain_core.messages import AIMessage
+
+from agentos.config import Settings
+from agentos.runtime import RunService
+from scripts.compare import summarize, trial
+
+
+@pytest.mark.parametrize("mode", ["baseline", "enhanced"])
+async def test_paired_trial_records_real_artifacts_and_missing_usage(tmp_path, monkeypatch, mode):
+    report = (
+        "# 校园设备预约报告\n\n"
+        "学生预约设备，管理员确认借还。后端 FastAPI 0.115.6，前端 Vue 3.5.13。\n\n"
+        "来源：inbox/project.md、inbox/meeting.md。\n\n"
+        "## 依赖分析\n\n后端来源 inbox/requirements.txt，前端来源 inbox/frontend-package.json。\n"
+    )
+    model = ScriptedModel(
+        responses=[
+            call(
+                "move_file", {"source": "tmp/debug.log", "destination": ".trash/debug.log"}, "move"
+            ),
+            call("write_file", {"path": "reports/project-report.md", "content": report}, "report"),
+            call(
+                "render_pdf",
+                {
+                    "source": "reports/project-report.md",
+                    "destination": "reports/project-report.pdf",
+                },
+                "pdf",
+            ),
+            AIMessage(content="完成"),
+        ]
+    )
+    monkeypatch.setattr(RunService, "_model", lambda _: model)
+    result = await trial(Settings(data_dir=tmp_path, _env_file=None), mode)
+    assert result["success"], result
+    assert result["missing_usage_responses"] == 4
+    assert result["reached_intervention"]
+    assert (tmp_path / mode / "detail.json").is_file()
+    summary = summarize([result | {"trial": 1}])
+    assert summary[mode]["successes"] == 1
+    assert summary["paired"]["valid_pairs"] == 0
+
+
+async def test_paired_trial_preserves_failure_before_intervention(tmp_path, monkeypatch):
+    model = ScriptedModel(responses=[AIMessage(content="没有执行")])
+    monkeypatch.setattr(RunService, "_model", lambda _: model)
+    result = await trial(Settings(data_dir=tmp_path, _env_file=None), "enhanced")
+    assert not result["success"]
+    assert not result["reached_intervention"]
+    assert result["after_intervention_seconds"] is None
+    assert result["model_calls"] == 1
+    summary = summarize([result | {"trial": 1}])
+    assert summary["enhanced"]["successes"] == 0
+    assert summary["enhanced"]["trials"] == 1
+
+
+async def test_budget_refuses_request_before_handler_and_keeps_unknown_usage(tmp_path, monkeypatch):
+    import sqlite3
+    from types import SimpleNamespace
+
+    from agentos.domain import Conflict
+    from agentos.runtime import ControlMiddleware
+    from scripts.experiment_budget import install_budget
+
+    count = 0
+
+    async def call_model(self, request, handler):
+        nonlocal count
+        count += 1
+        return SimpleNamespace(result=[AIMessage(content="用量缺失")])
+
+    monkeypatch.setattr(ControlMiddleware, "awrap_model_call", call_model)
+    monkeypatch.setattr(RunService, "_model", RunService._model)
+    ledger = tmp_path / "budget.sqlite"
+    install_budget(ledger, 0.02)
+    request = SimpleNamespace(messages=[], system_message=None, tools=[])
+    await ControlMiddleware.awrap_model_call(None, request, None)
+    with pytest.raises(Conflict, match="预算"):
+        await ControlMiddleware.awrap_model_call(None, request, None)
+    assert count == 1
+    with sqlite3.connect(ledger) as db:
+        amount, known = db.execute("SELECT usd,known FROM calls").fetchone()
+        assert 0 < amount < 0.02 and known == 0

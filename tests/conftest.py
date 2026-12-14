@@ -1,5 +1,9 @@
 import asyncio
+import json
+import os
+import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
@@ -55,6 +59,27 @@ async def service_at(path, model, tools=None):
             yield service
         finally:
             await service.close()
+            if evidence := os.environ.get("AGENTOS_EVIDENCE_DIR"):
+                output = Path(evidence)
+                output.mkdir(parents=True, exist_ok=True)
+                for task in store.tasks():
+                    detail = await service.detail(task["id"])
+                    inputs = [
+                        [message.model_dump(mode="json") for message in messages]
+                        for messages in getattr(model, "seen", [])
+                    ]
+                    (output / f"{task['id']}-{time.time_ns()}.json").write_text(
+                        json.dumps(
+                            {
+                                "fixture": str(path),
+                                "mode": "deterministic-model",
+                                "detail": detail,
+                                "model_inputs": inputs,
+                            },
+                            ensure_ascii=False,
+                            indent=2,
+                        )
+                    )
             store.close()
 
 

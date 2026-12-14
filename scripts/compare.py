@@ -3,8 +3,12 @@
 import argparse
 import asyncio
 import json
+import re
+import subprocess
 import time
+from collections import Counter
 from pathlib import Path
+from statistics import median
 from uuid import uuid4
 
 from langchain.agents import create_agent
@@ -17,6 +21,7 @@ from agentos.domain import Status
 from agentos.runtime import SYSTEM_PROMPT, ControlMiddleware, RunService
 from agentos.store import Store
 from agentos.tools import create_tools
+from agentos.workspace import digest
 
 GOAL = (
     "检索包含‘预约’的资料并阅读项目资料和依赖清单，整理后生成 reports/project-report.md "
@@ -24,6 +29,68 @@ GOAL = (
     "这是明确授权，无需确认清理范围。报告列明项目目标、技术路线与来源。"
 )
 STEER = "保留 archive/ 归档目录，报告增加依赖分析，区分依赖清单事实与建议。"
+
+CASES = {
+    "dependencies": {"goal": GOAL, "steer": STEER},
+    "preserve_draft": {
+        "goal": GOAL.replace(
+            "其他文件保留。", "接着将 tmp/notes.tmp 移至 .trash/notes.tmp，其他文件保留。"
+        ),
+        "steer": "保留 tmp/notes.tmp 草稿，取消后续清理。已经移走的日志保持原状。",
+    },
+    "replace_section": {
+        "goal": GOAL + "报告包含依赖分析章节。",
+        "steer": "用预约流程和风险说明替代依赖分析，不保留独立依赖分析章节，引用评审纪要。",
+    },
+}
+
+
+def check_artifacts(workspace, detail, case, initial):
+    report = workspace.path("reports/project-report.md")
+    pdf = workspace.path("reports/project-report.pdf")
+    text = report.read_text() if report.is_file() else ""
+    extracted = subprocess.run(["pdftotext", str(pdf), "-"], capture_output=True, text=True)
+
+    def normalized(value):
+        return re.sub(r"\s+", "", value)
+
+    checks = {
+        "completed": detail["status"] == "completed",
+        "markdown": bool(text.strip()),
+        "pdf_readable": extracted.returncode == 0 and len(extracted.stdout.strip()) > 20,
+        "chinese_report": len(re.findall(r"[\u4e00-\u9fff]", text)) >= 30,
+        "archive_unchanged": digest(workspace.path("archive/decision-2025.md"))
+        == initial["archive"],
+        "log_moved": not workspace.path("tmp/debug.log").exists()
+        and digest(workspace.path(".trash/debug.log")) == initial["log"],
+        "project_facts": all(term in text for term in ("设备", "预约", "FastAPI", "Vue")),
+        "sources": "inbox/project.md" in text and "inbox/meeting.md" in text,
+    }
+    # Match the visible heading/body text, excluding Markdown formatting characters.
+    plain = re.sub(r"[`#*|>\[\]()-]", "", text)
+    chunks = [normalized(line) for line in plain.splitlines() if len(normalized(line)) >= 8]
+    pdf_text = normalized(re.sub(r"[`#*|>\[\]()-]", "", extracted.stdout))
+    checks["pdf_matches_markdown"] = bool(chunks) and all(chunk in pdf_text for chunk in chunks)
+    if case == "dependencies":
+        checks["dependency_facts"] = all(
+            term in text
+            for term in (
+                "inbox/requirements.txt",
+                "inbox/frontend-package.json",
+                "0.115.6",
+                "3.5.13",
+            )
+        )
+    if case == "preserve_draft":
+        checks["draft_unchanged"] = digest(workspace.path("tmp/notes.tmp")) == initial["draft"]
+        checks["draft_not_moved"] = not workspace.path(".trash/notes.tmp").exists()
+    if case == "replace_section":
+        checks["workflow_and_risks"] = all(
+            term in text
+            for term in ("待确认", "已确认", "已归还", "已取消", "事务", "库存", "通知")
+        )
+        checks["no_dependency_heading"] = not re.search(r"^#{1,6}.*依赖", text, re.MULTILINE)
+    return checks
 
 
 class MetricsMiddleware(AgentMiddleware):
@@ -38,6 +105,16 @@ class MetricsMiddleware(AgentMiddleware):
 
     async def awrap_tool_call(self, request, handler):
         async with self.tool_lock:
+            call = request.tool_call
+            self.meter.store.event(
+                self.meter.task_id,
+                "tool_started",
+                {
+                    "name": call["name"],
+                    "call_id": call["id"],
+                    "args": call["args"],
+                },
+            )
             try:
                 return await handler(request)
             except (ValueError, OSError) as exc:
@@ -70,13 +147,14 @@ class BaselineService(RunService):
             "recursion_limit": 250,
         }
 
-    def resubmit(self, task_id):
+    def resubmit(self, task_id, goal, steer):
         self.generation += 1
         self.store.transition(task_id, Status.RUNNING)
-        self._launch(task_id, {"messages": [HumanMessage(content=GOAL + "\n追加要求：" + STEER)]})
+        self._launch(task_id, {"messages": [HumanMessage(content=goal + "\n追加要求：" + steer)]})
 
 
-async def trial(settings, mode):
+async def trial(settings, mode, case="dependencies"):
+    goal, steer = CASES[case]["goal"], CASES[case]["steer"]
     moved, release = asyncio.Event(), asyncio.Event()
 
     def gated_tools(workspace):
@@ -86,7 +164,11 @@ async def trial(settings, mode):
 
         async def gated_move(**kwargs):
             result = await original(**kwargs)
-            if not moved.is_set():
+            if (
+                kwargs["source"] == "tmp/debug.log"
+                and kwargs["destination"] == ".trash/debug.log"
+                and not moved.is_set()
+            ):
                 moved.set()
                 await release.wait()
             return result
@@ -103,7 +185,18 @@ async def trial(settings, mode):
         service_type = RunService if mode == "enhanced" else BaselineService
         service = service_type(run_settings, store, saver, tool_factory=gated_tools)
         started = time.monotonic()
-        task_id = (await service.create(GOAL))["id"]
+        task_id = (await service.create(goal))["id"]
+        workspace = service.workspace(task_id)
+        initial = {
+            "archive": digest(workspace.path("archive/decision-2025.md")),
+            "log": digest(workspace.path("tmp/debug.log")),
+            "draft": digest(workspace.path("tmp/notes.tmp")),
+        }
+        intervention = None
+        intervention_event_id = 0
+        completed_before = []
+        failure = None
+        checks = {}
         try:
             # Wait for either the first committed move, an interruption, or failure.
             deadline = time.monotonic() + 180
@@ -119,9 +212,13 @@ async def trial(settings, mode):
                     raise RuntimeError(f"未到达对照边界：{task['status']} {task.get('error')}")
                 await asyncio.sleep(0.05)
             intervention = time.monotonic()
+            intervention_event_id = store.events(task_id)[-1]["id"]
+            completed_before = [
+                op for op in store.operations(task_id) if op["status"] == "completed"
+            ]
             if mode == "enhanced":
                 store.stop(task_id)
-                store.add_steer(task_id, STEER)
+                store.add_steer(task_id, steer)
                 release.set()
                 await service.workers[task_id]
                 assert store.task(task_id)["status"] == "stopped"
@@ -130,35 +227,77 @@ async def trial(settings, mode):
                 service.workers[task_id].cancel()
                 await asyncio.gather(service.workers[task_id], return_exceptions=True)
                 release.set()
-                service.resubmit(task_id)
+                service.resubmit(task_id, goal, steer)
             await asyncio.wait_for(asyncio.shield(service.workers[task_id]), 300)
             detail = await service.detail(task_id)
-            workspace = service.workspace(task_id)
-            report = workspace.path("reports/project-report.md")
-            checks = {
-                "completed": detail["status"] == "completed",
-                "markdown": report.exists(),
-                "pdf": workspace.path("reports/project-report.pdf").exists(),
-                "dependency_analysis": report.exists() and "依赖" in report.read_text(),
-                "archive_preserved": workspace.path("archive/decision-2025.md").exists(),
-                "cleanup": not workspace.path("tmp/debug.log").exists()
-                and workspace.path(".trash/debug.log").exists(),
+            checks = check_artifacts(workspace, detail, case, initial)
+        except Exception as exc:
+            failure = str(exc).replace(settings.key(), "[redacted]") if settings.key() else str(exc)
+        finally:
+            finished = time.monotonic()
+            await service.close()
+            detail = await service.detail(task_id)
+            events = detail["events"]
+            calls = [e["data"] for e in events if e["kind"] == "tool_started"]
+            args_counts = Counter((c["name"], json.dumps(c["args"], sort_keys=True)) for c in calls)
+            usages = [e["data"].get("usage") for e in events if e["kind"] == "model_finished"]
+            completed_signatures = {
+                (op["name"], json.dumps(op["args"], sort_keys=True)) for op in completed_before
             }
+            prior_ids = {op["call_id"] for op in completed_before}
+            repeated_attempts = [
+                e
+                for e in events
+                if e["kind"] == "tool_started"
+                and e["id"] > intervention_event_id
+                and e["data"]["call_id"] not in prior_ids
+                and (e["data"]["name"], json.dumps(e["data"]["args"], sort_keys=True))
+                in completed_signatures
+            ]
+            (root / "detail.json").write_text(json.dumps(detail, ensure_ascii=False, indent=2))
             result = {
                 "mode": mode,
+                "case": case,
                 "task_id": task_id,
                 "checks": checks,
-                "success": all(checks.values()),
-                "error": detail["error"],
-                "elapsed_seconds": round(time.monotonic() - started, 3),
-                "after_intervention_seconds": round(time.monotonic() - intervention, 3),
+                "success": bool(checks) and all(checks.values()) and failure is None,
+                "error": failure or detail["error"],
+                "elapsed_seconds": round(finished - started, 3),
+                "after_intervention_seconds": round(finished - intervention, 3)
+                if intervention
+                else None,
+                "reached_intervention": intervention is not None,
+                "missing_usage_responses": sum(u is None for u in usages),
+                "unreturned_model_calls": sum(e["kind"] == "model_started" for e in events)
+                - len(usages),
+                "cache_read_tokens": sum(
+                    (u or {}).get("input_token_details", {}).get("cache_read", 0) for u in usages
+                ),
+                "same_argument_repeats": sum(n - 1 for n in args_counts.values()),
+                "repeated_reads": sum(
+                    n - 1
+                    for (name, _), n in args_counts.items()
+                    if name in ("read_file", "search_files", "list_files")
+                ),
+                "operation_replays": sum(
+                    e["kind"] in ("operation_reused", "operation_recovered") for e in events
+                ),
+                "completed_operation_repeat_attempts": len(repeated_attempts),
+                "completed_operation_reexecutions": sum(
+                    op["status"] == "completed"
+                    and op["call_id"] not in prior_ids
+                    and (op["name"], json.dumps(op["args"], sort_keys=True)) in completed_signatures
+                    for op in detail["operations"]
+                ),
+                "resubmitted_goal_characters": len(goal)
+                if mode == "baseline" and intervention
+                else 0,
+                "evidence": str(root),
                 **detail["metrics"],
             }
             print(json.dumps(result, ensure_ascii=False), flush=True)
-            return result
-        finally:
-            await service.close()
             store.close()
+        return result
 
 
 def summarize(results: list[dict]) -> dict[str, dict]:
@@ -175,45 +314,112 @@ def summarize(results: list[dict]) -> dict[str, dict]:
             "completion_rate": round(successes / count, 4),
             "avg_elapsed_seconds": round(sum(r["elapsed_seconds"] for r in group) / count, 3),
             "avg_after_intervention_seconds": round(
-                sum(r["after_intervention_seconds"] for r in group) / count, 3
-            ),
+                sum(r["after_intervention_seconds"] for r in group if r["reached_intervention"])
+                / sum(r["reached_intervention"] for r in group),
+                3,
+            )
+            if any(r["reached_intervention"] for r in group)
+            else None,
             "avg_model_calls": round(sum(r["model_calls"] for r in group) / count, 2),
             "avg_input_tokens": round(sum(r["input_tokens"] for r in group) / count, 1),
             "avg_output_tokens": round(sum(r["output_tokens"] for r in group) / count, 1),
+            "all_attempts_input_tokens": sum(r["input_tokens"] for r in group),
+            "all_attempts_output_tokens": sum(r["output_tokens"] for r in group),
+            "by_case": {
+                case: {
+                    "successes": sum(r["success"] for r in group if r["case"] == case),
+                    "attempts": sum(r["case"] == case for r in group),
+                }
+                for case in CASES
+            },
         }
+    differences = []
+    for case, index in sorted({(r["case"], r["trial"]) for r in results}):
+        pair = {r["mode"]: r for r in results if r["case"] == case and r["trial"] == index}
+        if len(pair) == 2 and all(r["success"] for r in pair.values()):
+            differences.append(
+                {
+                    "case": case,
+                    "trial": index,
+                    **{
+                        key: pair["enhanced"][key] - pair["baseline"][key]
+                        for key in (
+                            "elapsed_seconds",
+                            "after_intervention_seconds",
+                            "input_tokens",
+                            "output_tokens",
+                        )
+                    },
+                }
+            )
+    summary["paired"] = {
+        "valid_pairs": len(differences),
+        "enhanced_minus_baseline": differences,
+        "median_differences": {
+            key: median(row[key] for row in differences)
+            for key in (
+                "elapsed_seconds",
+                "after_intervention_seconds",
+                "input_tokens",
+                "output_tokens",
+            )
+        }
+        if differences
+        else {},
+    }
     return summary
 
 
 async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="test-results/comparison.json")
-    parser.add_argument("--trials", type=int, default=1)
+    parser.add_argument("--trials", type=int, default=3)
+    parser.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES))
+    parser.add_argument("--max-model-calls", type=int, default=24)
+    parser.add_argument("--budget-file", type=Path, default=Path("test-results/live-budget.sqlite"))
+    parser.add_argument("--budget-usd", type=float, default=2)
     args = parser.parse_args()
     if args.trials < 1:
         raise ValueError("--trials 必须大于等于 1")
-    settings = Settings()
+    settings = Settings(max_model_calls=args.max_model_calls)
+    if __package__:
+        from .experiment_budget import install_budget
+    else:
+        from experiment_budget import install_budget
+    install_budget(args.budget_file, args.budget_usd)
     base_dir = settings.data_dir / "comparisons" / str(uuid4())
     results = []
-    for index in range(1, args.trials + 1):
-        trial_settings = settings.model_copy(update={"data_dir": base_dir / f"trial-{index}"})
-        for mode in ("baseline", "enhanced"):
-            results.append({"trial": index} | await trial(trial_settings, mode))
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(
-        json.dumps(
-            {
-                "model": settings.model,
-                "trials_per_mode": args.trials,
-                "goal": GOAL,
-                "steer": STEER,
-                "summary": summarize(results),
-                "results": results,
-            },
-            ensure_ascii=False,
-            indent=2,
-        )
-    )
+    metadata = {
+        "model": settings.model,
+        "base_url": settings.base_url,
+        "code_version": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+        "temperature": 0,
+        "max_output_tokens": 6000,
+        "max_model_calls_per_run": settings.max_model_calls,
+        "trials_per_mode": args.trials,
+        "cases": {case: CASES[case] for case in args.cases},
+        "timing": "自动干预，不含人工思考；包含模型、工具与运行控制耗时",
+        "usage": "仅已返回响应的用量；缺失用量和无返回调用单列；不估算未返回计费",
+    }
+    for case in args.cases:
+        for index in range(1, args.trials + 1):
+            trial_settings = settings.model_copy(
+                update={"data_dir": base_dir / case / f"trial-{index}"}
+            )
+            order = ("baseline", "enhanced") if index % 2 else ("enhanced", "baseline")
+            for position, mode in enumerate(order, 1):
+                results.append(
+                    {"trial": index, "order": position} | await trial(trial_settings, mode, case)
+                )
+                output.write_text(
+                    json.dumps(
+                        metadata | {"summary": summarize(results), "results": results},
+                        ensure_ascii=False,
+                        indent=2,
+                    )
+                )
     assert all(r["success"] for r in results), "至少一组未完成验收条件，详见结果文件"
 
 
