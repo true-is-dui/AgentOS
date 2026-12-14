@@ -188,6 +188,88 @@ async def test_new_stop_after_continue_is_not_cleared_by_old_resume(tmp_path):
         assert (await settled(service, task_id))["status"] == "completed"
 
 
+async def test_stop_and_steer_between_two_tools_preserve_only_started_change(tmp_path):
+    entered, release = asyncio.Event(), asyncio.Event()
+    started_sources = []
+
+    def tools(workspace):
+        result = create_tools(workspace)
+        move = next(t for t in result if t.name == "move_file")
+        original = move.coroutine
+
+        async def gated_move(**kwargs):
+            value = await original(**kwargs)
+            started_sources.append(kwargs["source"])
+            entered.set()
+            await release.wait()
+            return value
+
+        move.coroutine = gated_move
+        return result
+
+    batch = AIMessage(
+        content="",
+        tool_calls=[
+            {
+                "name": "move_file",
+                "args": {"source": "tmp/debug.log", "destination": ".trash/debug.log"},
+                "id": "started",
+            },
+            {
+                "name": "move_file",
+                "args": {"source": "tmp/notes.tmp", "destination": ".trash/notes.tmp"},
+                "id": "unstarted",
+            },
+        ],
+    )
+    model = ScriptedModel(responses=[batch, AIMessage(content="保留草稿")])
+    async with service_at(tmp_path, model, tools) as service:
+        task_id = (await service.create("依次清理日志与草稿"))["id"]
+        await asyncio.wait_for(entered.wait(), 5)
+        remaining = ({"tmp/debug.log", "tmp/notes.tmp"} - set(started_sources)).pop()
+        service.store.add_steer(task_id, "保留文件 " + remaining)
+        service.store.stop(task_id)
+        release.set()
+        stopped = await settled(service, task_id)
+        assert stopped["status"] == "stopped"
+        assert len(stopped["operations"]) == 1
+        await service.continue_task(task_id)
+        done = await settled(service, task_id)
+        assert done["status"] == "completed", done["error"]
+        assert service.workspace(task_id).path(remaining).exists()
+        assert "保留文件 " + remaining in str(model.seen[-1])
+        assert not any(
+            e["kind"] == "tool_started" and e["data"]["args"].get("source") == remaining
+            for e in done["events"]
+        )
+
+
+async def test_steer_receipt_survives_missing_checkpoint_and_clock_changes(tmp_path, monkeypatch):
+    import agentos.store as store_module
+
+    async with service_at(tmp_path, ScriptedModel()) as service:
+        service._launch = lambda *_: None
+        task_id = (await service.create("生成报告"))["id"]
+        for stamp, text in [
+            ("2026-12-15T10:00:00+00:00", "使用中文"),
+            ("2026-12-15T09:00:00+00:00", "增加部署说明"),
+        ]:
+            monkeypatch.setattr(store_module, "now", lambda value=stamp: value)
+            service.store.add_steer(task_id, text)
+        ids = [s["id"] for s in service.store.steers(task_id)]
+        service.store.apply_steers(task_id, ids)
+    model = ScriptedModel(responses=[AIMessage(content="完成")])
+    async with service_at(tmp_path, model) as service:
+        await service.continue_task(task_id)
+        done = await settled(service, task_id)
+        assert done["status"] == "completed", done["error"]
+        assert [m.content for m in model.seen[0] if m.type == "human"] == [
+            "生成报告",
+            "追加要求：使用中文",
+            "追加要求：增加部署说明",
+        ]
+
+
 async def test_stop_continue_preserves_completed_move(tmp_path):
     entered, release = asyncio.Event(), asyncio.Event()
 

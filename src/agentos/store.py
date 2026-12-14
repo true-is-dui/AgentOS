@@ -102,6 +102,16 @@ class Store:
             "SELECT MAX(id) FROM events WHERE task_id=? AND kind='stop_requested'", (task_id,)
         ).fetchone()[0]
 
+    def accept_answer(self, task_id: str, interrupt_id: str, answer: str):
+        with self.db:
+            self._event(task_id, "answer", {"interrupt_id": interrupt_id, "answer": answer})
+            self.db.execute(
+                "UPDATE tasks SET status=?,error=NULL,updated_at=? WHERE id=?",
+                (Status.RUNNING, now(), task_id),
+            )
+            self._event(task_id, "status", {"status": Status.RUNNING, "error": None})
+        self._notify(task_id, "task")
+
     def add_steer(self, task_id: str, text: str):
         if self.task(task_id)["status"] == Status.COMPLETED:
             raise Conflict("任务已经完成，请创建新任务")
@@ -118,7 +128,7 @@ class Store:
         return [
             dict(r)
             for r in self.db.execute(
-                "SELECT * FROM steers WHERE task_id=? ORDER BY received_at", (task_id,)
+                "SELECT * FROM steers WHERE task_id=? ORDER BY rowid", (task_id,)
             )
         ]
 

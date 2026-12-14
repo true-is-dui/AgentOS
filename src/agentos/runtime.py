@@ -385,6 +385,7 @@ class RunService:
             graph = self.graph(task_id)
             state = await graph.aget_state(self.config(task_id))
             value = None
+            accepted_answer = False
             if state.interrupts:
                 questions = [i for i in state.interrupts if i.value.get("kind") == "ask_user"]
                 if questions:
@@ -402,9 +403,7 @@ class RunService:
                         raise Conflict("请回答当前问题，问题标识已变化或未提供")
                     else:
                         value = Command(resume={interrupt_id: answer})
-                        self.store.event(
-                            task_id, "answer", {"interrupt_id": interrupt_id, "answer": answer}
-                        )
+                        accepted_answer = True
                 else:
                     value = Command(
                         resume={
@@ -419,7 +418,10 @@ class RunService:
                     value = {"messages": [HumanMessage(content=task["goal"], id="goal-" + task_id)]}
                 elif not state.next and self._pending(task_id, state):
                     value = {"messages": []}
-            self.store.transition(task_id, Status.RUNNING)
+            if accepted_answer:
+                self.store.accept_answer(task_id, interrupt_id, answer)
+            else:
+                self.store.transition(task_id, Status.RUNNING)
             self._launch(task_id, value)
 
     async def _snapshot(self, task_id: str) -> tuple[list, list, str | None]:
