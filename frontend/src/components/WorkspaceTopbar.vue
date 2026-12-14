@@ -177,4 +177,10 @@ const reportCount = computed(
   font-size: 11px;
   font-weight: 600;
 }
+@media (max-width: 600px) {
+  .workspace-topbar { height: auto; min-height: 58px; padding: 10px 12px; flex-wrap: wrap; gap: 8px; }
+  .topbar-title-group { flex-basis: 100%; }
+  .checkpoint-chip { display: none; }
+  .topbar-actions { flex-wrap: wrap; }
+}
 </style>

@@ -37,15 +37,21 @@ const emit = defineEmits<{
   validationError: [message: string];
 }>();
 
-const steerText = ref("");
+const draftKey = (id: string) => `agentos.steer.${id}`;
+const steerText = ref(sessionStorage.getItem(draftKey(props.task.id)) ?? "");
+watch(steerText, (text) => {
+  if (text) sessionStorage.setItem(draftKey(props.task.id), text);
+  else sessionStorage.removeItem(draftKey(props.task.id));
+}, { flush: "sync" });
 const scrollEl = ref<HTMLElement | null>(null);
 const steerSummaryExpanded = ref(false);
 let pinnedToBottom = true;
 
 watch(
   () => props.task.id,
-  () => {
-    steerText.value = "";
+  (id, previousId) => {
+    sessionStorage.setItem(draftKey(previousId), steerText.value);
+    steerText.value = sessionStorage.getItem(draftKey(id)) ?? "";
     steerSummaryExpanded.value = false;
     pinnedToBottom = true;
     void nextTick(() => scrollToBottom(false));

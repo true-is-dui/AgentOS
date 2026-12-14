@@ -1,4 +1,4 @@
-import { onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { agentOsApi } from "@/api/client";
 import type { AppConfig, TaskDetail, TaskSummary } from "@/types/api";
 
@@ -15,7 +15,9 @@ export function useAgentOs() {
   const selectedId = ref<string | null>(localStorage.getItem(STORAGE_KEY));
   const currentTask = ref<TaskDetail | null>(null);
   const streamingText = ref("");
-  const connected = ref(false);
+  const tasksConnected = ref(false);
+  const taskConnected = ref(false);
+  const connected = computed(() => tasksConnected.value && (!selectedId.value || taskConnected.value));
   const busy = ref(false);
   const errorMessage = ref<string | null>(null);
 
@@ -38,6 +40,7 @@ export function useAgentOs() {
       taskSource = null;
     }
     activeStreamTaskId = null;
+    taskConnected.value = false;
   }
 
   function connectTaskStream(taskId: string) {
@@ -45,17 +48,18 @@ export function useAgentOs() {
     closeTaskStream();
     activeStreamTaskId = taskId;
     streamingText.value = "";
+    currentTask.value = null;
 
     const source = new EventSource(`/api/tasks/${encodeURIComponent(taskId)}/stream`);
     taskSource = source;
 
     source.addEventListener("snapshot", (event) => {
-      if (selectedId.value !== taskId) return;
+      if (selectedId.value !== taskId || taskSource !== source) return;
       try {
         const detail = JSON.parse((event as MessageEvent).data) as TaskDetail;
         currentTask.value = detail;
         streamingText.value = detail.streaming_text ?? "";
-        connected.value = true;
+        taskConnected.value = true;
         const idx = tasks.value.findIndex((t) => t.id === detail.id);
         if (idx !== -1) {
           const prev = tasks.value[idx];
@@ -78,7 +82,7 @@ export function useAgentOs() {
     });
 
     source.addEventListener("token", (event) => {
-      if (selectedId.value !== taskId) return;
+      if (selectedId.value !== taskId || taskSource !== source) return;
       try {
         const payload = JSON.parse((event as MessageEvent).data) as { text?: string };
         if (payload.text) {
@@ -94,6 +98,7 @@ export function useAgentOs() {
     });
 
     source.onerror = () => {
+      if (taskSource === source) taskConnected.value = false;
       // Native EventSource automatically reconnects and receives a fresh snapshot.
     };
   }
@@ -134,7 +139,7 @@ export function useAgentOs() {
     tasksSource = source;
 
     source.onopen = () => {
-      connected.value = true;
+      tasksConnected.value = true;
       if (!config.value) {
         void loadConfig();
       }
@@ -144,7 +149,7 @@ export function useAgentOs() {
       try {
         const fetchedTasks = JSON.parse((event as MessageEvent).data) as TaskSummary[];
         tasks.value = fetchedTasks;
-        connected.value = true;
+        tasksConnected.value = true;
         syncSelectionWithTasks(fetchedTasks);
       } catch {
         // Ignore malformed SSE payload
@@ -152,7 +157,7 @@ export function useAgentOs() {
     });
 
     source.onerror = () => {
-      connected.value = false;
+      tasksConnected.value = false;
     };
   }
 
@@ -160,7 +165,6 @@ export function useAgentOs() {
     if (selectedId.value === taskId && currentTask.value?.id === taskId) return;
     errorMessage.value = null;
     persistSelection(taskId);
-    // Keep previous currentTask visible while the new SSE initial snapshot arrives to avoid empty-state flash.
     connectTaskStream(taskId);
   }
 

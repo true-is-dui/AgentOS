@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import CreateTaskDialog from "@/components/CreateTaskDialog.vue";
 import EmptyWorkspace from "@/components/EmptyWorkspace.vue";
 import FilePreviewDialog from "@/components/FilePreviewDialog.vue";
@@ -32,7 +32,11 @@ const createDialogVisible = ref(false);
 const createError = ref<string | null>(null);
 const previewVisible = ref(false);
 const previewFile = ref<WorkspaceFile | null>(null);
-const inspectorOpen = ref(true);
+const inspectorOpen = ref(window.innerWidth > 900);
+watch(selectedId, () => {
+  previewVisible.value = false;
+  previewFile.value = null;
+});
 
 function openCreateDialog() {
   createError.value = null;
@@ -112,7 +116,8 @@ function handleValidationError(message: string) {
       />
 
       <main id="main-content" class="main-body">
-        <div v-if="!currentTask" class="empty-scroll">
+        <div v-if="!currentTask && selectedId" class="empty-scroll" role="status">正在加载任务…</div>
+        <div v-else-if="!currentTask" class="empty-scroll">
           <EmptyWorkspace
             :demo-prompt="config?.demo_prompt ?? ''"
             :configured="config?.configured ?? false"
@@ -123,6 +128,7 @@ function handleValidationError(message: string) {
         </div>
         <TaskWorkspace
           v-else
+          :key="currentTask.id"
           :task="currentTask"
           :streaming-text="streamingText"
           :busy="busy"
@@ -211,5 +217,13 @@ function handleValidationError(message: string) {
   overflow: hidden;
   border-left: 1px solid var(--agentos-line);
   background: var(--agentos-panel);
+}
+
+@media (max-width: 900px) {
+  .app-shell { flex-direction: column; }
+  .desktop-sidebar { width: 100%; height: 156px; flex: 0 0 156px; border-right: 0; }
+  .main-column { min-height: 0; width: 100%; }
+  .desktop-inspector { position: fixed; right: 0; top: 0; z-index: 30; width: min(348px, 100vw); }
+  .empty-scroll { padding: 16px; }
 }
 </style>

@@ -390,4 +390,12 @@ function taskNumber(index: number): number {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+@media (max-width: 900px) {
+  .sidebar-top { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
+  .brand { margin: 0; }
+  .brand-copy small, .section-heading, .sidebar-footer { display: none; }
+  .new-task-btn { width: auto; margin-left: auto; }
+  .task-list { display: flex; flex-direction: row; gap: 8px; overflow-x: auto; padding: 4px 12px; }
+  .task-item { flex: 0 0 200px; width: 200px; margin: 0; }
+}
 </style>

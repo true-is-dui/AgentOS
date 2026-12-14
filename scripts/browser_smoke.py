@@ -61,6 +61,8 @@ def main():
         assert pdf_response.body().startswith(b"%PDF")
         page.screenshot(path=str(output / "console-desktop.png"), full_page=True)
         page.set_viewport_size({"width": 390, "height": 844})
+        if page.locator("#inspector").is_visible():
+            page.get_by_role("button", name="收起工作区面板").click()
         page.screenshot(path=str(output / "console-mobile.png"), full_page=True)
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         page.set_viewport_size({"width": 1440, "height": 1000})

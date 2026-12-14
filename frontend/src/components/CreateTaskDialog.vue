@@ -64,7 +64,7 @@ function handleKeydown(event: Event | KeyboardEvent) {
   <el-dialog
     :model-value="visible"
     title="新建任务"
-    width="580px"
+    width="min(580px, calc(100vw - 32px))"
     destroy-on-close
     @update:model-value="emit('update:visible', $event)"
   >
