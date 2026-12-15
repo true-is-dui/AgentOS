@@ -33,8 +33,11 @@ def exercise(url, output):
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url)
 
-        def create(goal):
+        def create(goal, model=None):
             page.locator("#new-task").click()
+            if model:
+                page.locator(".el-select").click()
+                page.get_by_role("option", name=model).click()
             page.locator("#goal-input").fill(goal)
             with page.expect_response(
                 lambda r: r.url.endswith("/api/tasks") and r.request.method == "POST"
@@ -49,13 +52,15 @@ def exercise(url, output):
         expect(page.locator("#question-panel")).to_be_visible()
         assert page.request.get(f"{url}/api/tasks/{first}").json()["question"] == question
         page.locator("#steer-text").fill("尚未发送的任务草稿")
-        second = create("明确读取 README.md，无需提问")
+        second = create("明确读取 README.md，无需提问", "openai / gpt-4.1-mini")
+        expect(page.locator("#task-model")).to_have_text("openai / gpt-4.1-mini")
         expect(page.locator("#task-status")).to_have_text("已完成")
         expect(page.locator("#question-panel")).to_have_count(0)
         expect(page.locator("#task-goal")).to_have_text("明确读取 README.md，无需提问")
         page.locator(".task-item").filter(has_text="整理资料并询问清理范围").click()
         expect(page.locator("#question-panel")).to_be_visible()
         expect(page.locator("#steer-text")).to_have_value("尚未发送的任务草稿")
+        expect(page.locator("#task-model")).to_have_text("deepseek / deepseek-flash")
         page.screenshot(path=str(output / "waiting.png"), full_page=True)
         page.locator("#custom-answer").fill("仅清理 tmp，保留归档")
         page.locator("#answer-submit").click()
@@ -110,6 +115,7 @@ def exercise(url, output):
             "checks": [
                 "question-refresh",
                 "task-switch",
+                "model-selection",
                 "draft-isolation",
                 "SSE-reconnect",
                 "stop-refresh-continue",

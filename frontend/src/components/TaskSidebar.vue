@@ -102,15 +102,15 @@ function taskNumber(index: number): number {
         class="footer-model mono"
         :title="
           config?.configured
-            ? `当前模型：${config.model}`
-            : '请配置服务端 DeepSeek API 密钥后创建任务。'
+            ? `快捷任务默认模型：${config.model}`
+            : '请配置默认供应商的 API 密钥后创建任务。'
         "
       >
         {{
           !config
             ? "读取配置中…"
             : config.configured
-              ? config.model
+              ? "默认 " + config.model
               : "未配置模型密钥"
         }}
       </div>

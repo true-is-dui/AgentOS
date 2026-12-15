@@ -80,7 +80,10 @@ class BrowserModel(BaseChatModel):
 
 app = create_app(
     Settings(
-        data_dir=Path(os.environ["BROWSER_DATA"]), api_key=SecretStr("fixture-only"), _env_file=None
+        data_dir=Path(os.environ["BROWSER_DATA"]),
+        api_key=SecretStr("fixture-only"),
+        openai_api_key=SecretStr("fixture-only"),
+        _env_file=None,
     ),
     BrowserModel,
 )

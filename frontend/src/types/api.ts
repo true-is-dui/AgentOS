@@ -6,8 +6,13 @@ export type TaskStatus =
   | "completed"
   | "failed";
 
-export interface AppConfig {
+export interface ModelChoice {
+  provider: "deepseek" | "openai";
   model: string;
+}
+
+export interface AppConfig extends ModelChoice {
+  choices: ModelChoice[];
   configured: boolean;
   demo_prompt: string;
 }
@@ -20,6 +25,8 @@ export interface TaskMetrics {
 }
 
 export interface TaskSummary {
+  provider: ModelChoice["provider"] | null;
+  model: string | null;
   id: string;
   goal: string;
   status: TaskStatus;
@@ -100,6 +107,7 @@ export interface TaskDetail extends TaskSummary {
 }
 
 export interface CreateTaskRequest {
+  selection?: ModelChoice;
   goal: string;
 }
 

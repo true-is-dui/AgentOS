@@ -1,6 +1,6 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { agentOsApi } from "@/api/client";
-import type { AppConfig, TaskDetail, TaskSummary } from "@/types/api";
+import type { AppConfig, ModelChoice, TaskDetail, TaskSummary } from "@/types/api";
 
 const STORAGE_KEY = "agentos.selected";
 
@@ -182,9 +182,9 @@ export function useAgentOs() {
     }
   }
 
-  function createTask(goal: string): Promise<TaskSummary | null> {
+  function createTask(goal: string, selection?: ModelChoice): Promise<TaskSummary | null> {
     return runMutation(async () => {
-      const created = await agentOsApi.createTask({ goal });
+      const created = await agentOsApi.createTask({ goal, selection });
       persistSelection(created.id);
       connectTaskStream(created.id);
       return created;

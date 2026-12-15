@@ -1,20 +1,22 @@
 <script setup lang="ts">
+import type { ModelChoice } from "@/types/api";
 import { nextTick, ref, watch } from "vue";
 import type { InputInstance } from "element-plus";
 
 const props = defineProps<{
   visible: boolean;
   demoPrompt: string;
-  configured: boolean;
+  choices: ModelChoice[];
   busy: boolean;
   error: string | null;
 }>();
 
 const emit = defineEmits<{
   "update:visible": [value: boolean];
-  submit: [goal: string];
+  submit: [goal: string, selection: ModelChoice];
 }>();
 
+const selected = ref(0);
 const goal = ref("");
 const inputRef = ref<InputInstance>();
 
@@ -22,6 +24,7 @@ watch(
   () => props.visible,
   async (open) => {
     if (open) {
+      selected.value = 0;
       if (!goal.value && props.demoPrompt) {
         goal.value = props.demoPrompt;
       }
@@ -48,8 +51,9 @@ function fillDemo() {
 
 function handleSubmit() {
   const trimmed = goal.value.trim();
-  if (!trimmed || !props.configured || props.busy) return;
-  emit("submit", trimmed);
+  const choice = props.choices[selected.value];
+  if (!trimmed || !choice || props.busy) return;
+  emit("submit", trimmed, choice);
 }
 
 function handleKeydown(event: Event | KeyboardEvent) {
@@ -81,6 +85,21 @@ function handleKeydown(event: Event | KeyboardEvent) {
     />
 
     <el-form label-position="top" @submit.prevent="handleSubmit">
+      <el-form-item label="供应商与模型（继续运行时沿用）">
+        <el-select
+          id="model-choice"
+          v-model="selected"
+          :disabled="busy || !choices.length"
+          placeholder="请先在服务端配置模型密钥"
+        >
+          <el-option
+            v-for="(choice, index) in choices"
+            :key="index"
+            :label="choice.provider + ' / ' + choice.model"
+            :value="index"
+          />
+        </el-select>
+      </el-form-item>
       <el-form-item label="任务目标">
         <el-input
           id="goal-input"
@@ -101,7 +120,7 @@ function handleKeydown(event: Event | KeyboardEvent) {
         <el-button
           id="create-submit"
           type="primary"
-          :disabled="!configured || busy || !goal.trim()"
+          :disabled="!choices[selected] || busy || !goal.trim()"
           :loading="busy"
           @click="handleSubmit"
         >

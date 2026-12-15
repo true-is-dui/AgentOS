@@ -8,7 +8,7 @@ import TaskSidebar from "@/components/TaskSidebar.vue";
 import TaskWorkspace from "@/components/TaskWorkspace.vue";
 import WorkspaceTopbar from "@/components/WorkspaceTopbar.vue";
 import { useAgentOs } from "@/composables/useAgentOs";
-import type { WorkspaceFile } from "@/types/api";
+import type { ModelChoice, WorkspaceFile } from "@/types/api";
 
 const {
   config,
@@ -44,9 +44,9 @@ function openCreateDialog() {
   createDialogVisible.value = true;
 }
 
-async function handleCreateSubmit(goal: string) {
+async function handleCreateSubmit(goal: string, selection: ModelChoice) {
   createError.value = null;
-  const created = await createTask(goal);
+  const created = await createTask(goal, selection);
   if (created) {
     createDialogVisible.value = false;
   } else {
@@ -56,7 +56,10 @@ async function handleCreateSubmit(goal: string) {
 }
 
 async function handleQuickRun(goal: string) {
-  await createTask(goal);
+  if (config.value) {
+    const { provider, model } = config.value;
+    await createTask(goal, { provider, model });
+  }
 }
 
 async function handleSteer(text: string): Promise<boolean> {
@@ -152,7 +155,7 @@ function handleValidationError(message: string) {
   <CreateTaskDialog
     v-model:visible="createDialogVisible"
     :demo-prompt="config?.demo_prompt ?? ''"
-    :configured="config?.configured ?? false"
+    :choices="config?.choices ?? []"
     :busy="busy"
     :error="createError"
     @submit="handleCreateSubmit"

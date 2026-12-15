@@ -321,6 +321,9 @@ function handleSteerKeydown(event: Event | KeyboardEvent) {
         <div id="messages" class="messages-stream">
           <div class="msg-row msg-user">
             <div class="user-bubble">
+              <small id="task-model">
+                {{ task.provider ? task.provider + " / " + task.model : "历史任务未记录模型" }}
+              </small>
               <div id="task-goal" class="user-bubble-text">{{ task.goal }}</div>
             </div>
           </div>
