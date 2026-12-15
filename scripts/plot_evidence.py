@@ -6,6 +6,7 @@ import json
 import subprocess
 from datetime import datetime
 from pathlib import Path
+from statistics import median
 
 import matplotlib
 
@@ -208,6 +209,46 @@ def paired_chart(path, output):
     save(fig, output, "paired-latency")
 
 
+def model_chart(paths, output):
+    batches = [json.loads(path.read_text()) for path in paths]
+    labels, passed, seconds, tokens = [], [], [], []
+    for batch in batches:
+        for mode, name in [("baseline", "重新提交"), ("enhanced", "保留状态")]:
+            rows = [r for r in batch["results"] if r["mode"] == mode]
+            if not rows:
+                raise ValueError("模型对照图需要每批都包含重新提交和保留状态两组样本")
+            labels.append(f"{batch['model']}  ·  {name}")
+            passed.append(f"{sum(r['success'] for r in rows)}/{len(rows)}")
+            seconds.append(median(r["elapsed_seconds"] for r in rows))
+            tokens.append(sum(r["input_tokens"] + r["output_tokens"] for r in rows))
+    fig, axes = plt.subplots(1, 3, figsize=(12, 4.2), width_ratios=[1, 3, 3])
+    fig.subplots_adjust(left=0.23, bottom=0.21, top=0.76)
+    fig.suptitle("两批真实任务的验收、耗时与用量", fontsize=16, y=0.97)
+    y = range(len(labels))
+    axes[0].set_yticks(y, labels)
+    axes[0].set_title("通过数", pad=10)
+    for i, value in enumerate(passed):
+        axes[0].text(0.5, i, value, ha="center", va="center")
+    for ax, values, title, fmt in [
+        (axes[1], seconds, "单次总耗时中位数（秒）", ".1f"),
+        (axes[2], tokens, "整组返回 Token", ",d"),
+    ]:
+        bars = ax.barh(y, values, height=0.52, color=["#bd6d34", "#225f8c"])
+        ax.set_xlim(0, max(values) * 1.4)
+        ax.bar_label(bars, labels=[format(n, fmt) for n in values], padding=5)
+        ax.set_title(title, pad=10)
+        ax.set_yticks([])
+    for ax in axes:
+        ax.set_ylim(len(labels) - 0.5, -0.5)
+        ax.set_xticks([])
+        ax.tick_params(length=0)
+        ax.spines[:].set_visible(False)
+    versions = "，".join(f"{b['model']} ({b['code_version'][:7]})" for b in batches)
+    fig.text(0.04, 0.1, "含未通过样本。批次间的并发、提示词与运行时版本有差异。", fontsize=10)
+    fig.text(0.04, 0.035, versions, fontsize=9)
+    save(fig, output, "model-comparison")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -215,6 +256,7 @@ def main():
     )
     parser.add_argument("--control", type=Path, default=Path("test-results/control"))
     parser.add_argument("--comparison", type=Path)
+    parser.add_argument("--models", type=Path, nargs=2, help="两批真实任务的结果文件")
     parser.add_argument("--output", type=Path, default=Path("test-results/figures"))
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -230,6 +272,8 @@ def main():
         control_chart(args.control, args.output)
     if args.comparison:
         paired_chart(args.comparison, args.output)
+    if args.models:
+        model_chart(args.models, args.output)
     print(args.output)
 
 
