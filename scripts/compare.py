@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import html
 import json
 import re
 import subprocess
@@ -11,6 +12,8 @@ from pathlib import Path
 from statistics import median
 from uuid import uuid4
 
+import markdown
+import nh3
 from langchain.agents import create_agent
 from langchain.agents.middleware import AgentMiddleware
 from langchain_core.messages import HumanMessage, ToolMessage
@@ -45,14 +48,28 @@ CASES = {
 }
 
 
+def pdf_matches_markdown(text: str, extracted: str) -> bool:
+    rendered = markdown.markdown(text, extensions=["tables", "fenced_code"])
+    visible = html.unescape(nh3.clean(rendered, tags=set()))
+
+    def normalized(value: str) -> str:
+        return re.sub(r"\s+", "", value)
+
+    # The renderer adds a page number before each form feed.
+    pdf_text = normalized(re.sub(r"\n *\d+\s*\f", "", extracted))
+    lines = [normalized(line) for line in visible.splitlines() if line.strip()]
+    return bool(lines) and all(line in pdf_text for line in lines)
+
+
+def extract_pdf(pdf: Path):
+    return subprocess.run(["pdftotext", "-layout", str(pdf), "-"], capture_output=True, text=True)
+
+
 def check_artifacts(workspace, detail, case, initial):
     report = workspace.path("reports/project-report.md")
     pdf = workspace.path("reports/project-report.pdf")
     text = report.read_text() if report.is_file() else ""
-    extracted = subprocess.run(["pdftotext", str(pdf), "-"], capture_output=True, text=True)
-
-    def normalized(value):
-        return re.sub(r"\s+", "", value)
+    extracted = extract_pdf(pdf)
 
     checks = {
         "completed": detail["status"] == "completed",
@@ -66,11 +83,7 @@ def check_artifacts(workspace, detail, case, initial):
         "project_facts": all(term in text for term in ("设备", "预约", "FastAPI", "Vue")),
         "sources": "inbox/project.md" in text and "inbox/meeting.md" in text,
     }
-    # Match the visible heading/body text, excluding Markdown formatting characters.
-    plain = re.sub(r"[`#*|>\[\]()-]", "", text)
-    chunks = [normalized(line) for line in plain.splitlines() if len(normalized(line)) >= 8]
-    pdf_text = normalized(re.sub(r"[`#*|>\[\]()-]", "", extracted.stdout))
-    checks["pdf_matches_markdown"] = bool(chunks) and all(chunk in pdf_text for chunk in chunks)
+    checks["pdf_matches_markdown"] = pdf_matches_markdown(text, extracted.stdout)
     if case == "dependencies":
         checks["dependency_facts"] = all(
             term in text
@@ -370,6 +383,27 @@ def summarize(results: list[dict]) -> dict[str, dict]:
     return summary
 
 
+def recheck_pdfs(source: Path, output: Path):
+    data = json.loads(source.read_text())
+    for row in data["results"]:
+        checks = row["checks"]
+        if "pdf_matches_markdown" not in checks:
+            continue
+        root = Path(row["evidence"]) / "workspaces" / row["task_id"]
+        report = root / "reports/project-report.md"
+        pdf = extract_pdf(report.with_suffix(".pdf"))
+        row["original_pdf_match"] = checks["pdf_matches_markdown"]
+        checks["pdf_matches_markdown"] = (
+            report.is_file()
+            and pdf.returncode == 0
+            and pdf_matches_markdown(report.read_text(), pdf.stdout)
+        )
+        row["success"] = not row["error"] and all(checks.values())
+    data["summary"] = summarize(data["results"])
+    data["review_source"] = str(source)
+    output.write_text(json.dumps(data, ensure_ascii=False, indent=2))
+
+
 async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="test-results/comparison.json")
@@ -378,7 +412,15 @@ async def main():
     parser.add_argument("--max-model-calls", type=int, default=24)
     parser.add_argument("--budget-file", type=Path, default=Path("test-results/live-budget.sqlite"))
     parser.add_argument("--budget-usd", type=float)
+    parser.add_argument("--recheck-pdfs", type=Path, help="仅复核本地报告，另存结果")
     args = parser.parse_args()
+    output = Path(args.output)
+    if output.exists():
+        raise FileExistsError(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    if args.recheck_pdfs:
+        recheck_pdfs(args.recheck_pdfs, output)
+        return
     if args.trials < 1:
         raise ValueError("--trials 必须大于等于 1")
     if __package__:
@@ -390,10 +432,6 @@ async def main():
     )
     base_dir = settings.data_dir / "comparisons" / str(uuid4())
     results = []
-    output = Path(args.output)
-    if output.exists():
-        raise FileExistsError(output)
-    output.parent.mkdir(parents=True, exist_ok=True)
     metadata = {
         **settings.default.model_dump(),
         "endpoint_id": settings.endpoint_id(settings.provider),

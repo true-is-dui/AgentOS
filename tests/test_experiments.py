@@ -111,3 +111,11 @@ def test_experiments_isolate_usage_and_pricing(tmp_path):
         experiment_settings(path, 2, provider="openai", **args)
     with pytest.raises(ValueError):
         experiment_settings(path, None, provider="deepseek", **args)
+
+
+def test_pdf_check_uses_rendered_emphasis_and_keeps_path_punctuation():
+    from scripts.compare import pdf_matches_markdown
+
+    md = "_来源：inbox/front_end.json_"
+    assert pdf_matches_markdown(md, "来源：inbox/\n1\n\n\ffront_end.json")
+    assert not pdf_matches_markdown(md, "来源：inbox/frontend.json")

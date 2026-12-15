@@ -177,14 +177,34 @@ def paired_chart(path, output):
         pair = {r["mode"]: r for r in rows if r["case"] == case and r["trial"] == trial}
         if len(pair) == 2 and all(r["success"] for r in pair.values()):
             pairs.append((case, trial, pair))
-    fig, ax = plt.subplots(figsize=(10, max(3, len(pairs) * 0.55)))
+    labels = {
+        "dependencies": "增加依赖分析",
+        "preserve_draft": "保留草稿",
+        "replace_section": "替换章节",
+    }
+    fig, ax = plt.subplots(figsize=(10, max(4, len(pairs) * 0.65 + 2)))
+    fig.subplots_adjust(bottom=0.27, left=0.22)
     for index, (case, trial, pair) in enumerate(pairs):
         values = [pair[mode]["after_intervention_seconds"] for mode in ("baseline", "enhanced")]
         ax.plot(values, [index, index], color="#aab6c0")
         ax.scatter(values, [index, index], c=["#bd6d34", "#225f8c"])
-    ax.set_yticks(range(len(pairs)), [f"{case} / {trial}" for case, trial, _ in pairs])
-    ax.set_xlabel("Seconds after intervention; orange = resubmit, blue = continue")
-    ax.set_title(f"Matched successful pairs: {len(pairs)}; total attempts: {len(rows)}")
+    ax.set_yticks(range(len(pairs)), [f"{labels[case]} · 第{n}对" for case, n, _ in pairs])
+    ax.invert_yaxis()
+    ax.grid(axis="x", alpha=0.2)
+    ax.set_xlabel("干预后耗时（秒）    橙色为重新提交，蓝色为保留状态继续")
+    ax.set_title(f"{data['model']}   |   两组均通过的配对共 {len(pairs)} 对", pad=16)
+    for index, (mode, name) in enumerate([("baseline", "重新提交"), ("enhanced", "保留状态")]):
+        group = [r for r in rows if r["mode"] == mode]
+        passed = sum(r["success"] for r in group)
+        tokens = sum(r["input_tokens"] + r["output_tokens"] for r in group)
+        fig.text(
+            0.18,
+            0.10 - index * 0.055,
+            f"{name}    通过 {passed}/{len(group)}    未通过 {len(group) - passed}    "
+            f"全部尝试已返回 {tokens:,} Token",
+            fontsize=10,
+        )
+    fig.text(0.77, 0.05, data["code_version"][:10], fontsize=9)
     save(fig, output, "paired-latency")
 
 
