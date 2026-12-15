@@ -100,6 +100,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/tasks/{task_id}/turns:
+    post:
+      summary: Start Turn
+      description: 在最近完成的轮次之后提交新指令。轮号或状态不匹配时返回 409。
+      operationId: start_turn_api_tasks__task_id__turns_post
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Task Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartTurn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/tasks/{task_id}/stop:
     post:
       summary: Stop
@@ -111,6 +141,14 @@ paths:
         schema:
           type: string
           title: Task Id
+      - name: turn_no
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Turn No
       responses:
         '200':
           description: Successful Response
@@ -134,6 +172,14 @@ paths:
         schema:
           type: string
           title: Task Id
+      - name: turn_no
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Turn No
       responses:
         '200':
           description: Successful Response
@@ -157,6 +203,14 @@ paths:
         schema:
           type: string
           title: Task Id
+      - name: turn_no
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Turn No
       requestBody:
         required: true
         content:
@@ -305,6 +359,22 @@ components:
       - deepseek
       - openai
       title: Provider
+    StartTurn:
+      properties:
+        after_turn:
+          type: integer
+          minimum: 1.0
+          title: After Turn
+        text:
+          type: string
+          maxLength: 12000
+          minLength: 1
+          title: Text
+      type: object
+      required:
+      - after_turn
+      - text
+      title: StartTurn
     SteerRequest:
       properties:
         text:

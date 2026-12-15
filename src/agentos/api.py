@@ -10,7 +10,7 @@ from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
 from agentos.config import Settings
 from agentos.demo import DEMO_PROMPT
-from agentos.domain import AnswerRequest, Conflict, CreateTask, SteerRequest
+from agentos.domain import AnswerRequest, Conflict, CreateTask, StartTurn, SteerRequest
 from agentos.runtime import RunService
 from agentos.store import Store
 
@@ -84,9 +84,7 @@ def create_app(settings: Settings | None = None, model_factory=None, tool_factor
                     break
                 yield _sse_frame(event, payload)
 
-        return StreamingResponse(
-            generate(), media_type="text/event-stream", headers=SSE_HEADERS
-        )
+        return StreamingResponse(generate(), media_type="text/event-stream", headers=SSE_HEADERS)
 
     @app.post("/api/tasks", status_code=201)
     async def create(body: CreateTask, request: Request):
@@ -107,26 +105,29 @@ def create_app(settings: Settings | None = None, model_factory=None, tool_factor
                     break
                 yield _sse_frame(event, payload)
 
-        return StreamingResponse(
-            generate(), media_type="text/event-stream", headers=SSE_HEADERS
-        )
+        return StreamingResponse(generate(), media_type="text/event-stream", headers=SSE_HEADERS)
+
+    @app.post("/api/tasks/{task_id}/turns", status_code=201)
+    async def start_turn(task_id: str, body: StartTurn, request: Request):
+        """在最近完成的轮次之后提交新指令。轮号或状态不匹配时返回 409。"""
+        return await request.app.state.service.start_turn(task_id, body.after_turn, body.text)
 
     @app.post("/api/tasks/{task_id}/stop")
-    async def stop(task_id: str, request: Request):
+    async def stop(task_id: str, request: Request, turn_no: int | None = None):
         service = request.app.state.service
-        service.stop(task_id)
+        service.stop(task_id, turn_no)
         return service.store.task(task_id)
 
     @app.post("/api/tasks/{task_id}/continue")
-    async def continue_task(task_id: str, request: Request):
+    async def continue_task(task_id: str, request: Request, turn_no: int | None = None):
         service = request.app.state.service
-        await service.continue_task(task_id)
+        await service.continue_task(task_id, turn_no=turn_no)
         return service.store.task(task_id)
 
     @app.post("/api/tasks/{task_id}/steer")
-    async def steer(task_id: str, body: SteerRequest, request: Request):
+    async def steer(task_id: str, body: SteerRequest, request: Request, turn_no: int | None = None):
         service = request.app.state.service
-        service.store.add_steer(task_id, body.text)
+        service.store.add_steer(task_id, body.text, turn_no)
         return service.store.task(task_id)
 
     @app.post("/api/tasks/{task_id}/answer")

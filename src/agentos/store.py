@@ -32,23 +32,64 @@ class Store:
                 id TEXT PRIMARY KEY, task_id TEXT NOT NULL, text TEXT NOT NULL,
                 received_at TEXT NOT NULL, applied_at TEXT
             );
-            CREATE TABLE IF NOT EXISTS operations (
-                task_id TEXT NOT NULL, call_id TEXT NOT NULL, name TEXT NOT NULL,
-                args TEXT NOT NULL, status TEXT NOT NULL, plan TEXT NOT NULL,
-                result TEXT, PRIMARY KEY(task_id, call_id)
-            );
-            CREATE TABLE IF NOT EXISTS model_usage (
-                task_id TEXT NOT NULL, message_id TEXT NOT NULL,
-                input_tokens INTEGER NOT NULL, output_tokens INTEGER NOT NULL,
-                seconds REAL NOT NULL, PRIMARY KEY(task_id, message_id)
+            CREATE TABLE IF NOT EXISTS turns (
+                task_id TEXT NOT NULL, turn_no INTEGER NOT NULL, goal TEXT NOT NULL,
+                started_at TEXT NOT NULL, completed_at TEXT, PRIMARY KEY(task_id, turn_no)
             );
         """)
 
+        self._migrate()
+
+    def _migrate(self) -> None:
         columns = {r["name"] for r in self.db.execute("PRAGMA table_info(tasks)")}
         with self.db:
+            self.db.execute("BEGIN")
             for name in ("provider", "model", "endpoint_id"):
                 if name not in columns:
                     self.db.execute(f"ALTER TABLE tasks ADD COLUMN {name} TEXT")
+            if "turn_no" not in columns:
+                for table in ("tasks", "events", "steers"):
+                    self.db.execute(
+                        f"ALTER TABLE {table} ADD COLUMN turn_no INTEGER NOT NULL DEFAULT 1"
+                    )
+                self.db.execute("""
+                    INSERT INTO turns
+                    SELECT id,1,goal,created_at,CASE WHEN status='completed' THEN updated_at END
+                    FROM tasks
+                """)
+            # SQLite 修改联合主键需要重建表，旧记录全部属于第一轮。
+            self._turn_table(
+                "operations",
+                "call_id",
+                """
+                call_id TEXT NOT NULL, name TEXT NOT NULL, args TEXT NOT NULL,
+                status TEXT NOT NULL, plan TEXT NOT NULL, result TEXT
+            """,
+            )
+            self._turn_table(
+                "model_usage",
+                "message_id",
+                """
+                message_id TEXT NOT NULL, input_tokens INTEGER NOT NULL,
+                output_tokens INTEGER NOT NULL, seconds REAL NOT NULL
+            """,
+            )
+
+    def _turn_table(self, table: str, key: str, fields: str) -> None:
+        columns = {r["name"] for r in self.db.execute(f"PRAGMA table_info({table})")}
+        if "turn_no" in columns:
+            return
+        if columns:
+            self.db.execute(f"ALTER TABLE {table} RENAME TO {table}_single_turn")
+        self.db.execute(f"""
+            CREATE TABLE {table} (
+                task_id TEXT NOT NULL, {fields}, turn_no INTEGER NOT NULL,
+                PRIMARY KEY(task_id, turn_no, {key})
+            )
+        """)
+        if columns:
+            self.db.execute(f"INSERT INTO {table} SELECT *,1 FROM {table}_single_turn")
+            self.db.execute(f"DROP TABLE {table}_single_turn")
 
     def close(self):
         self.db.close()
@@ -80,17 +121,55 @@ class Store:
                     endpoint_id,
                 ),
             )
+            self.db.execute(
+                "INSERT INTO turns SELECT id,1,goal,created_at,NULL FROM tasks WHERE id=?",
+                (task_id,),
+            )
             self._event(task_id, "created", {"goal": goal})
         self._notify(task_id, "task")
 
-    def task(self, task_id: str) -> dict:
+    def task(self, task_id: str, expected_turn: int | None = None) -> dict:
         row = self.db.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
         if row is None:
             raise KeyError(task_id)
+        if expected_turn is not None and row["turn_no"] != expected_turn:
+            raise Conflict("会话已进入下一轮，请查看最新状态")
         return dict(row)
 
     def tasks(self) -> list[dict]:
         return [dict(r) for r in self.db.execute("SELECT * FROM tasks ORDER BY created_at DESC")]
+
+    def turns(self, task_id: str) -> list[dict]:
+        return [
+            dict(row)
+            for row in self.db.execute(
+                """
+            SELECT t.turn_no,t.goal,t.started_at,t.completed_at,
+                   CASE WHEN t.turn_no=s.turn_no THEN s.status ELSE 'completed' END AS status
+            FROM turns t JOIN tasks s ON s.id=t.task_id
+            WHERE t.task_id=? ORDER BY t.turn_no
+        """,
+                (task_id,),
+            )
+        ]
+
+    def start_turn(self, task_id: str, after_turn: int, text: str) -> None:
+        started = now()
+        with self.db:
+            changed = self.db.execute(
+                "UPDATE tasks SET turn_no=turn_no+1,status=?,updated_at=?,error=NULL,"
+                "stop_requested=0 "
+                "WHERE id=? AND turn_no=? AND status=?",
+                (Status.RUNNING, started, task_id, after_turn, Status.COMPLETED),
+            ).rowcount
+            if not changed:
+                raise Conflict("会话状态已变化，请查看最新一轮后再发送")
+            self.db.execute(
+                "INSERT INTO turns VALUES (?,?,?,?,NULL)",
+                (task_id, after_turn + 1, text, started),
+            )
+            self._event(task_id, "turn_started", {"goal": text})
+        self._notify(task_id, "task")
 
     def transition(self, task_id: str, status: Status, *, error: str | None = None):
         with self.db:
@@ -98,11 +177,16 @@ class Store:
                 "UPDATE tasks SET status=?,error=?,updated_at=? WHERE id=?",
                 (status, error, now(), task_id),
             )
+            if status == Status.COMPLETED:
+                self.db.execute(
+                    "UPDATE turns SET completed_at=? WHERE task_id=? AND completed_at IS NULL",
+                    (now(), task_id),
+                )
             self._event(task_id, "status", {"status": status, "error": error})
         self._notify(task_id, "task")
 
-    def stop(self, task_id: str):
-        task = self.task(task_id)
+    def stop(self, task_id: str, turn_no: int | None = None):
+        task = self.task(task_id, turn_no)
         if task["status"] in (Status.STOPPING, Status.STOPPED, Status.WAITING):
             return
         if task["status"] != Status.RUNNING:
@@ -135,14 +219,15 @@ class Store:
             self._event(task_id, "status", {"status": Status.RUNNING, "error": None})
         self._notify(task_id, "task")
 
-    def add_steer(self, task_id: str, text: str):
-        if self.task(task_id)["status"] == Status.COMPLETED:
-            raise Conflict("任务已经完成，请创建新任务")
+    def add_steer(self, task_id: str, text: str, turn_no: int | None = None):
+        task = self.task(task_id, turn_no)
+        if task["status"] == Status.COMPLETED:
+            raise Conflict("本轮已完成，请重新发送以开启下一轮")
         with self.db:
             steer_id = str(uuid4())
             self.db.execute(
-                "INSERT INTO steers(id,task_id,text,received_at) VALUES (?,?,?,?)",
-                (steer_id, task_id, text, now()),
+                "INSERT INTO steers(id,task_id,text,received_at,turn_no) VALUES (?,?,?,?,?)",
+                (steer_id, task_id, text, now(), task["turn_no"]),
             )
             self._event(task_id, "steer_received", {"id": steer_id, "text": text})
         self._notify(task_id, "state")
@@ -171,8 +256,14 @@ class Store:
 
     def _event(self, task_id: str, kind: str, data: dict):
         self.db.execute(
-            "INSERT INTO events(task_id,kind,data,created_at) VALUES (?,?,?,?)",
-            (task_id, kind, json.dumps(data, ensure_ascii=False), now()),
+            "INSERT INTO events(task_id,kind,data,created_at,turn_no) VALUES (?,?,?,?,?)",
+            (
+                task_id,
+                kind,
+                json.dumps(data, ensure_ascii=False),
+                now(),
+                self.task(task_id)["turn_no"],
+            ),
         )
 
     def event(self, task_id: str, kind: str, data: dict):
@@ -189,33 +280,35 @@ class Store:
     def usage(self, task_id: str, message_id: str, usage: dict, seconds: float):
         with self.db:
             self.db.execute(
-                "INSERT OR IGNORE INTO model_usage VALUES (?,?,?,?,?)",
+                "INSERT OR IGNORE INTO model_usage VALUES (?,?,?,?,?,?)",
                 (
                     task_id,
                     message_id,
                     usage.get("input_tokens", 0),
                     usage.get("output_tokens", 0),
                     seconds,
+                    self.task(task_id)["turn_no"],
                 ),
             )
         self._notify(task_id, "state")
 
-    def metrics(self, task_id: str) -> dict:
+    def metrics(self, task_id: str, turn_no: int | None = None) -> dict:
         return dict(
             self.db.execute(
                 """
             SELECT COUNT(*) AS model_calls, COALESCE(SUM(input_tokens),0) AS input_tokens,
                    COALESCE(SUM(output_tokens),0) AS output_tokens,
                    COALESCE(SUM(seconds),0) AS model_seconds
-            FROM model_usage WHERE task_id=?
+            FROM model_usage WHERE task_id=? AND (? IS NULL OR turn_no=?)
         """,
-                (task_id,),
+                (task_id, turn_no, turn_no),
             ).fetchone()
         )
 
     def operation(self, task_id: str, call_id: str) -> dict | None:
         row = self.db.execute(
-            "SELECT * FROM operations WHERE task_id=? AND call_id=?", (task_id, call_id)
+            "SELECT * FROM operations WHERE task_id=? AND call_id=? AND turn_no=?",
+            (task_id, call_id, self.task(task_id)["turn_no"]),
         ).fetchone()
         if row is None:
             return None
@@ -224,7 +317,7 @@ class Store:
     def prepare(self, task_id: str, call_id: str, name: str, args: dict, plan: dict):
         with self.db:
             self.db.execute(
-                "INSERT INTO operations VALUES (?,?,?,?,?,?,NULL)",
+                "INSERT INTO operations VALUES (?,?,?,?,?,?,NULL,?)",
                 (
                     task_id,
                     call_id,
@@ -232,6 +325,7 @@ class Store:
                     json.dumps(args, sort_keys=True),
                     "prepared",
                     json.dumps(plan),
+                    self.task(task_id)["turn_no"],
                 ),
             )
         self._notify(task_id, "state")
@@ -240,24 +334,26 @@ class Store:
         with self.db:
             self.db.execute(
                 "UPDATE operations SET status='prepared',plan=?,result=NULL "
-                "WHERE task_id=? AND call_id=?",
-                (json.dumps(plan), task_id, call_id),
+                "WHERE task_id=? AND call_id=? AND turn_no=?",
+                (json.dumps(plan), task_id, call_id, self.task(task_id)["turn_no"]),
             )
         self._notify(task_id, "state")
 
     def fail_operation(self, task_id: str, call_id: str, error: str):
         with self.db:
             self.db.execute(
-                "UPDATE operations SET status='failed',result=? WHERE task_id=? AND call_id=?",
-                (error, task_id, call_id),
+                "UPDATE operations SET status='failed',result=? "
+                "WHERE task_id=? AND call_id=? AND turn_no=?",
+                (error, task_id, call_id, self.task(task_id)["turn_no"]),
             )
         self._notify(task_id, "state")
 
     def finish(self, task_id: str, call_id: str, result: str):
         with self.db:
             self.db.execute(
-                "UPDATE operations SET status='completed',result=? WHERE task_id=? AND call_id=?",
-                (result, task_id, call_id),
+                "UPDATE operations SET status='completed',result=? "
+                "WHERE task_id=? AND call_id=? AND turn_no=?",
+                (result, task_id, call_id, self.task(task_id)["turn_no"]),
             )
         self._notify(task_id, "state")
 
@@ -265,7 +361,8 @@ class Store:
         return [
             dict(r) | {"args": json.loads(r["args"])}
             for r in self.db.execute(
-                "SELECT call_id,name,args,status,result FROM operations WHERE task_id=?",
+                "SELECT turn_no,call_id,name,args,status,result FROM operations "
+                "WHERE task_id=? ORDER BY rowid",
                 (task_id,),
             )
         ]

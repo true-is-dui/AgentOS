@@ -30,6 +30,11 @@ class CreateTask(BaseModel):
     goal: Text
 
 
+class StartTurn(BaseModel):
+    after_turn: int = Field(ge=1)
+    text: Text
+
+
 class SteerRequest(BaseModel):
     text: Text
 

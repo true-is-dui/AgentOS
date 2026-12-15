@@ -102,3 +102,31 @@ def test_provider_selection_and_restart(tmp_path):
             assert client.post(path + "/continue").status_code == 409
             detail = client.get(path).json()
             assert detail["status"] == "stopped" and detail["provider"] == "openai"
+
+
+def test_follow_up_contract(tmp_path):
+    settings = Settings(data_dir=tmp_path, _env_file=None)
+    model = ScriptedModel(responses=[AIMessage(content="完成"), AIMessage(content="第二轮完成")])
+    with TestClient(create_app(settings, lambda: model)) as client:
+        task = client.post("/api/tasks", json={"goal": "第一轮"}).json()
+        path = "/api/tasks/" + task["id"]
+        for _ in range(100):
+            if client.get(path).json()["status"] == "completed":
+                break
+            time.sleep(0.01)
+        body = {"after_turn": 1, "text": "追问"}
+        assert client.post(path + "/turns", json=body | {"text": " "}).status_code == 422
+        response = client.post(path + "/turns", json=body)
+        assert response.status_code == 201 and response.json()["turn_no"] == 2
+        assert client.post(path + "/turns", json=body).status_code == 409
+        for action in ("steer", "stop", "continue"):
+            response = client.post(path + f"/{action}?turn_no=1", json={"text": "过期"})
+            assert response.status_code == 409 and "下一轮" in response.json()["detail"]
+        for _ in range(100):
+            detail = client.get(path).json()
+            if detail["status"] == "completed":
+                break
+            time.sleep(0.01)
+        assert detail["turns"][1]["status"] == "completed"
+        assert detail["messages"][-1]["content"] == "第二轮完成"
+        assert detail["steers"] == []
