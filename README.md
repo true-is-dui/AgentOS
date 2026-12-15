@@ -27,7 +27,7 @@ AGENTOS_BASE_URL=https://api.deepseek.com
 AGENTOS_EXTRA_MODELS=[]
 ```
 
-- 在“新建任务”中选择已配置密钥的供应商和模型。首页快捷任务使用默认模型。可在 `AGENTOS_EXTRA_MODELS` 填写 JSON 数组，例如 `[{"provider":"openai","model":"gpt-4.1-mini-2025-04-14"}]`，同一供应商共用地址和密钥。模型须支持 Chat Completions、流式输出及工具调用。
+- 在“新建任务”中选择已配置密钥的供应商和模型。首页快捷任务使用默认模型。可在 `AGENTOS_EXTRA_MODELS` 填写 JSON 数组，例如 `[{"provider":"openai","model":"gpt-5.5"}]`，同一供应商共用地址和密钥。模型须支持 Chat Completions、流式输出及工具调用。
 - API 客户端可从 `GET /api/config` 的 `choices` 选择一项，作为 `POST /api/tasks` 请求中的 `selection`，与 `goal` 一起提交。省略时采用服务端默认值。
 - 任务目标上方显示绑定的供应商和请求模型。继续、回答和重试沿用原配置。更换主模型后，可将旧名称放入附加列表。若地址改变或密钥缺失，恢复原地址或配置有效密钥后重启。旧库未记录模型的任务可查看，需新建任务重新执行。
 - 可用同名环境变量覆盖配置。`.env`、数据库、任务工作区、前端构建产物和测试输出均被 Git 忽略。
@@ -72,10 +72,10 @@ uv run python scripts/plot_evidence.py
 
 故障实验会强制终止独立测试子进程并使用原检查点恢复，保留 SQLite、文件指纹和进程外文件变化记录。浏览器回归自行启动独立服务，使用确定性流式模型，验证 SSE 重连、任务切换、控制操作及桌面/窄屏预览。重复执行时使用新的输出目录。
 
-真实模型实验单独执行。先确认所选项目的额度。以下示例使用 OpenAI，仅记录返回用量。实验服务只开放默认模型，每个任务最多 24 次已返回调用，关闭隐式重试。先在独立终端启动实验服务。
+真实模型实验单独执行。先确认所选项目的额度。以下示例使用 GPT-4.1-mini，仅记录返回用量。实验服务只开放默认模型，每个任务最多 24 次已返回调用，关闭隐式重试。先在独立终端启动实验服务。
 
 ```bash
-AGENTOS_PROVIDER=openai EXPERIMENT_DATA_DIR=test-results/run/live \
+AGENTOS_PROVIDER=openai AGENTOS_OPENAI_MODEL=gpt-4.1-mini EXPERIMENT_DATA_DIR=test-results/run/live \
 uv run uvicorn scripts.experiment_budget:create_live_app --factory --host 127.0.0.1 --port 8031
 ```
 
@@ -85,14 +85,14 @@ uv run uvicorn scripts.experiment_budget:create_live_app --factory --host 127.0.
 uv run playwright install chromium
 uv run python scripts/live_demo.py --url http://127.0.0.1:8031 --output test-results/run/live-demo.json
 uv run python scripts/browser_smoke.py --url http://127.0.0.1:8031 --output test-results/run/browser
-AGENTOS_PROVIDER=openai AGENTOS_DATA_DIR=test-results/run \
+AGENTOS_PROVIDER=openai AGENTOS_OPENAI_MODEL=gpt-4.1-mini AGENTOS_DATA_DIR=test-results/run \
 uv run python scripts/compare.py --trials 3 --output test-results/run/comparison.json
 uv run python scripts/plot_evidence.py --comparison test-results/run/comparison.json --output test-results/run/figures
 ```
 
 HTTP 演示在移动文件后停止并继续。浏览器脚本验证澄清、刷新、SSE 增量、报告预览、下载和窄屏布局。对照脚本自行建立独立工作区，每次运行后保存结果。若有未通过项，整批结束后返回非零退出码，仍可从结果文件生成图表。
 
-官方 DeepSeek Flash 的实验预算需另行批准，参数及复核方法见[验证计划](docs/verification-plan.md)。第二批 GPT 实验共 18 次，重新提交通过 7/9，保留状态继续通过 8/9。六对双方通过的样本中，继续执行的干预后耗时差中位数为 −4.771 秒。两批实验分别统计。
+官方 GPT-5.5 实验需在服务和对照脚本中指定同一美元预算与账本。官方 DeepSeek Flash 的实验预算需另行批准，参数及复核方法见[验证计划](docs/verification-plan.md)。GPT-5.5 实验中两组各通过 9/9，继续组在 7 对中干预后耗时更短，中位差为 −8.558 秒。GPT-4.1-mini 的两批记录单独保留。
 
 验证结果与截图写入 `test-results/`。实际测量结果及覆盖范围见 [验证记录](docs/validation.md)。
 

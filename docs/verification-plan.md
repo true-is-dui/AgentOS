@@ -84,9 +84,36 @@ uv run python scripts/plot_evidence.py
 
 官方 `deepseek-flash` 需显式提供已批准的美元限额，演示服务用 `EXPERIMENT_BUDGET_USD`，对照脚本用 `--budget-usd`。同批共用 `test-results/live-budget.sqlite`，可用 `EXPERIMENT_BUDGET_FILE` 与 `--budget-file` 指向同一新账本。执行前核对预算脚本的价格假设，每百万输入按未命中缓存 0.30 美元、输出 1.20 美元预留。输入用 UTF-8 字节数加协议余量，输出按 6,000 Token 上限，缺失用量保留预留额。实际费用以账单为准。
 
+### GPT-5.5 真实实验
+
+按 [OpenAI GPT-5.5 标准单价](https://developers.openai.com/api/docs/models/gpt-5.5)，每百万 Token 的普通输入、缓存读取、输出分别为 5、0.50、30 美元。推理 Token 已含在输出中。使用默认推理强度，沿用 6,000 Token 输出上限。实验入口只允许官方地址和显式预算。账本按输入字节与协议余量保守预留，无法替代供应商账单。
+
+以下环境变量在实验服务与对照终端分别设置。目录和账本按批次隔离，额度填入本批批准值。HTTP 与浏览器脚本使用 README 中的服务地址，输出至本批目录。
+
+```bash
+export AGENTOS_PROVIDER=openai AGENTOS_OPENAI_MODEL=gpt-5.5
+export AGENTOS_DATA_DIR=test-results/gpt55
+export EXPERIMENT_DATA_DIR="$AGENTOS_DATA_DIR/live"
+export EXPERIMENT_BUDGET_FILE="$AGENTOS_DATA_DIR/ledger.sqlite"
+export EXPERIMENT_BUDGET_USD=5
+
+# 服务终端
+uv run uvicorn scripts.experiment_budget:create_live_app --factory --host 127.0.0.1 --port 8031
+
+# 对照终端
+for task in dependencies preserve_draft replace_section; do
+  uv run python scripts/compare.py --trials 3 --cases "$task" \
+    --budget-usd "$EXPERIMENT_BUDGET_USD" --budget-file "$EXPERIMENT_BUDGET_FILE" \
+    --output "$AGENTOS_DATA_DIR/case-$task.json" &
+done
+wait
+```
+
+三类任务并行，各自内部交替执行两组。将三个结果文件的 results 数组合并，用 `scripts.compare.summarize` 重算总表。按任务和轮次配对，保留错误样本。使用 `scripts/plot_evidence.py --models test-results/ordered/reviewed.json test-results/gpt55/reviewed.json` 生成跨批对照图。
+
 ### 复核本地报告
 
-项目技术路线按完整包名核对 FastAPI 和 Vue，忽略大小写。单列干预点前失败、模型请求异常、草稿在干预前或干预后移动及报告失败。使用 Markdown 渲染后的可见文字逐行核对 PDF，提取时保留布局并去除页码和空白，逐份阅读报告确认事实、引用及禁止项。旧版结果可在项目根目录用以下命令复核，保留原判定和全部失败记录。该操作不调用模型。
+项目技术路线按完整包名核对 FastAPI 和 Vue，忽略大小写。单列干预点前失败、模型请求异常、草稿在干预前或干预后移动及报告失败。使用 Markdown 渲染后的可见文字逐行核对 PDF，先按页面布局提取，表格换行导致列间文字交错时再按内容流顺序提取。去除页码与空白后，同一次提取必须覆盖全部正文行，逐份阅读报告确认事实、引用及禁止项。旧版结果可在项目根目录用以下命令复核，保留原判定和全部失败记录。该操作不调用模型。
 
 ```bash
 uv run python scripts/compare.py --recheck-pdfs test-results/gpt/comparison.json --output test-results/gpt/comparison-reviewed.json
