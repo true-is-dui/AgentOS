@@ -114,7 +114,7 @@ def create_app(settings: Settings | None = None, model_factory=None, tool_factor
     @app.post("/api/tasks/{task_id}/stop")
     async def stop(task_id: str, request: Request):
         service = request.app.state.service
-        service.store.stop(task_id)
+        service.stop(task_id)
         return service.store.task(task_id)
 
     @app.post("/api/tasks/{task_id}/continue")

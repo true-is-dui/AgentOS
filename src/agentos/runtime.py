@@ -77,6 +77,7 @@ class ControlMiddleware(AgentMiddleware):
         self.store = store
         self.settings = settings
         self.tool_lock = asyncio.Lock()
+        self.awaiting_model = False
 
     def pending(self, state) -> list[dict]:
         applied = state.get("applied_steers", [])
@@ -124,11 +125,14 @@ class ControlMiddleware(AgentMiddleware):
         )
         self.store.event(self.task_id, "model_started", {})
         started = time.monotonic()
+        self.awaiting_model = True
         try:
             response = await handler(request)
         except Exception as exc:
             self.store.event(self.task_id, "model_error", {"type": type(exc).__name__})
             raise
+        finally:
+            self.awaiting_model = False
         for message in response.result:
             if message.type == "ai":
                 elapsed = time.monotonic() - started
@@ -254,6 +258,7 @@ class RunService:
         self.model_factory = model_factory
         self.tool_factory = tool_factory
         self.graphs = {}
+        self.controls: dict[str, ControlMiddleware] = {}
         self.workers: dict[str, asyncio.Task] = {}
         self.command_lock = asyncio.Lock()
         self.task_subscribers: dict[str, set[_Subscriber]] = {}
@@ -304,11 +309,12 @@ class RunService:
 
     def graph(self, task_id: str):
         if task_id not in self.graphs:
+            self.controls[task_id] = ControlMiddleware(task_id, self.store, self.settings)
             self.graphs[task_id] = create_agent(
                 self._model(task_id),
                 self.tool_factory(self.workspace(task_id)),
                 system_prompt=SYSTEM_PROMPT,
-                middleware=[ControlMiddleware(task_id, self.store, self.settings)],
+                middleware=[self.controls[task_id]],
                 checkpointer=self.checkpointer,
             )
         return self.graphs[task_id]
@@ -332,6 +338,13 @@ class RunService:
         self.store.create(task_id, goal, choice, self.settings.endpoint_id(choice.provider))
         self._launch(task_id, {"messages": [HumanMessage(content=goal, id="goal-" + task_id)]})
         return self.store.task(task_id)
+
+    def stop(self, task_id: str):
+        self.store.stop(task_id)
+        control = self.controls.get(task_id)
+        worker = self.workers.get(task_id)
+        if control and control.awaiting_model and worker and not worker.cancelling():
+            worker.cancel()
 
     def _launch(self, task_id: str, value):
         worker = self.workers.get(task_id)
@@ -385,8 +398,12 @@ class RunService:
                 self.store.transition(task_id, Status.COMPLETED)
                 break
         except asyncio.CancelledError:
+            requested = self.store.task(task_id)["stop_requested"]
+            if requested:
+                self.store.event(task_id, "model_cancelled", {})
             self.store.transition(task_id, Status.STOPPED)
-            raise
+            if not requested:
+                raise
         except Exception as exc:
             # Credential contents never enter event/error payloads.
             error = self.settings.redact(exc)
@@ -463,7 +480,8 @@ class RunService:
                 self.store.clear_stop(task_id)
                 if not state.values:
                     value = {"messages": [HumanMessage(content=task["goal"], id="goal-" + task_id)]}
-                elif not state.next and self._pending(task_id, state):
+                elif (not state.next or state.next == ("model",)) and self._pending(task_id, state):
+                    # Re-enter before_model so a cancelled request sees new instructions.
                     value = {"messages": []}
             if accepted_answer:
                 self.store.accept_answer(task_id, interrupt_id, answer)

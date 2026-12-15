@@ -74,7 +74,6 @@ def exercise(url, output):
         page.locator("#steer-text").fill("保留归档目录，报告新增依赖分析")
         page.locator("#steer-submit").click()
         page.locator("#stop-task").click()
-        page.request.post(url + "/test/release")
         expect(page.locator("#task-status")).to_have_text("已停止")
         page.reload()
         expect(page.locator("#task-status")).to_have_text("已停止")
@@ -85,6 +84,8 @@ def exercise(url, output):
         expect(page.locator("#steer-history")).to_contain_text("已生效")
         expect(page.locator("#messages")).to_contain_text("确定性浏览器回归完成")
         detail = page.request.get(f"{url}/api/tasks/{first}").json()
+        assert any(e["kind"] == "model_cancelled" for e in detail["events"])
+        assert "未完成的临时响应" not in str(detail["messages"])
         paths = {f["path"] for f in detail["files"]}
         assert "archive/decision-2025.md" in paths and "tmp/debug.log" not in paths
         page.locator("#file-list button").filter(has_text="report.md").click()

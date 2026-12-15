@@ -229,7 +229,7 @@ async def test_stop_and_steer_between_two_tools_preserve_only_started_change(tmp
         assert started_sources == ["tmp/debug.log"]
         remaining = "tmp/notes.tmp"
         service.store.add_steer(task_id, "保留文件 " + remaining)
-        service.store.stop(task_id)
+        service.stop(task_id)
         release.set()
         stopped = await settled(service, task_id)
         assert stopped["status"] == "stopped"
@@ -403,7 +403,7 @@ async def test_stop_during_slow_tool_is_safe_and_steer_applies_after_resume(tmp_
     async with service_at(tmp_path, model, tools) as service:
         task_id = (await service.create("明确需求：仅阅读，不清理"))["id"]
         await entered.wait()
-        service.store.stop(task_id)
+        service.stop(task_id)
         service.store.add_steer(task_id, "保留归档")
         assert service.store.task(task_id)["status"] == "stopping"
         release.set()
@@ -733,3 +733,50 @@ async def test_only_first_mutation_runs_and_next_decision_sees_current_paths(tmp
         assert "reports/first.md" in model.seen[1][0].content
         assert {m.tool_call_id for m in model.seen[1] if m.type == "tool"} == {"a", "b"}
         assert any(e["data"].get("reason") == "write_order" for e in detail["events"])
+
+
+@pytest.mark.parametrize("restart", [True, False])
+async def test_cancel_model_then_resume_with_new_requirements(tmp_path, restart):
+    entered = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    async def slow(messages):
+        entered.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cancelled.set()
+
+    model = ScriptedModel(
+        responses=[
+            call("move_file", {"source": "tmp/debug.log", "destination": ".trash/debug.log"}, "m"),
+            slow,
+            AIMessage(content="已保留草稿"),
+        ]
+    )
+
+    async def resume(service):
+        await service.continue_task(task_id)
+        done = await settled(service, task_id)
+        assert done["status"] == "completed", done["error"]
+        assert len(done["operations"]) == 1
+        assert [m.content for m in model.seen[2] if m.type == "human"] == [
+            "整理",
+            "追加要求：保留草稿",
+        ]
+        assert len(model.seen) == 3
+
+    async with service_at(tmp_path, model) as service:
+        task_id = (await service.create("整理"))["id"]
+        await asyncio.wait_for(entered.wait(), 5)
+        service.stop(task_id)
+        service.stop(task_id)
+        detail = await settled(service, task_id)
+        assert cancelled.is_set() and detail["status"] == "stopped"
+        assert sum(e["kind"] == "model_cancelled" for e in detail["events"]) == 1
+        service.store.add_steer(task_id, "保留草稿")
+        if not restart:
+            await resume(service)
+    if restart:
+        async with service_at(tmp_path, model) as service:
+            await resume(service)

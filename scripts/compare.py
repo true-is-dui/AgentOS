@@ -236,7 +236,7 @@ async def trial(settings: Settings, mode, case="dependencies"):
                 op for op in store.operations(task_id) if op["status"] == "completed"
             ]
             if mode == "enhanced":
-                store.stop(task_id)
+                service.stop(task_id)
                 store.add_steer(task_id, steer)
                 release.set()
                 await service.workers[task_id]

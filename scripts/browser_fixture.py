@@ -12,8 +12,6 @@ from pydantic import SecretStr
 from agentos.api import create_app
 from agentos.config import Settings
 
-release = asyncio.Event()
-
 
 class BrowserModel(BaseChatModel):
     step: int = 0
@@ -56,7 +54,8 @@ class BrowserModel(BaseChatModel):
         index = self.step
         self.step += 1
         if not explicit and index == 1:
-            await release.wait()
+            yield ChatGenerationChunk(message=AIMessageChunk(content="未完成的临时响应"))
+            await asyncio.Event().wait()
         if index < len(steps):
             name, args = steps[index]
             message = AIMessage(
@@ -87,12 +86,6 @@ app = create_app(
     ),
     BrowserModel,
 )
-
-
-@app.post("/test/release")
-async def release_model():
-    release.set()
-    return {"released": True}
 
 
 @app.post("/test/disconnect")

@@ -54,6 +54,8 @@ export const EVENT_NAMES: Record<string, string> = {
   ask_user: "发起范围确认",
   answer: "收到用户决策",
   model_started: "开始模型推理",
+  model_cancelled: "已取消等待模型响应",
+  model_error: "模型请求失败",
   model_finished: "模型推理完成",
   tool_started: "调用工具",
   tool_finished: "工具完成",
@@ -67,6 +69,7 @@ export const CONTROL_EVENT_KINDS = new Set([
   "created",
   "status",
   "stop_requested",
+  "model_cancelled",
   "steer_received",
   "steer_applied",
   "ask_user",
@@ -195,6 +198,8 @@ export function formatEventSummary(event: TaskEvent): string {
       return typeof d.text === "string" ? d.text : "收到追加要求";
     case "steer_applied":
       return "新要求已在下一次决策前注入上下文";
+    case "model_cancelled":
+      return "继续时从检查点重新请求模型";
     case "answer":
       return typeof d.answer === "string" ? d.answer : "已提交用户决策";
     case "tool_skipped": {
