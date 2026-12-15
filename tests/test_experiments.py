@@ -158,3 +158,20 @@ async def test_gpt55_budget_counts_cached_input_and_reasoning(tmp_path, monkeypa
     await ControlMiddleware.awrap_model_call(None, request, None)
     with sqlite3.connect(ledger) as db:
         assert db.execute("SELECT usd FROM calls").fetchone()[0] == pytest.approx(0.0092)
+
+
+def test_pdf_wrapped_table_requires_one_complete_extraction(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from scripts.compare import check_pdf
+
+    text = "第一列是换行的长文本\n\n第二列也包含需要完整保留的说明"
+    outputs = {"-layout": text.replace("换行", "穿插另一列"), "-raw": text}
+
+    def extract(command, **kwargs):
+        return SimpleNamespace(returncode=0, stdout=outputs[command[1]])
+
+    monkeypatch.setattr("scripts.compare.subprocess.run", extract)
+    assert check_pdf(tmp_path / "table.pdf", text) == (True, True)
+    outputs["-raw"] = text.replace("需要完整保留", "遗漏")
+    assert check_pdf(tmp_path / "table.pdf", text) == (True, False)

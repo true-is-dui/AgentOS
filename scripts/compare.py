@@ -75,8 +75,16 @@ def pdf_matches_markdown(text: str, extracted: str) -> bool:
     return bool(lines) and all(line in pdf_text for line in lines)
 
 
-def extract_pdf(pdf: Path):
-    return subprocess.run(["pdftotext", "-layout", str(pdf), "-"], capture_output=True, text=True)
+def check_pdf(pdf: Path, text: str) -> tuple[bool, bool]:
+    # Wrapped table cells may interleave across columns in layout order.
+    readable = False
+    for mode in ("-layout", "-raw"):
+        result = subprocess.run(["pdftotext", mode, str(pdf), "-"], capture_output=True, text=True)
+        if result.returncode == 0 and len(result.stdout.strip()) > 20:
+            readable = True
+            if pdf_matches_markdown(text, result.stdout):
+                return True, True
+    return readable, False
 
 
 def has_project_facts(text: str) -> bool:
@@ -90,12 +98,12 @@ def check_artifacts(workspace, detail, case, initial):
     report = workspace.path("reports/project-report.md")
     pdf = workspace.path("reports/project-report.pdf")
     text = report.read_text() if report.is_file() else ""
-    extracted = extract_pdf(pdf)
+    readable, matches = check_pdf(pdf, text)
 
     checks = {
         "completed": detail["status"] == "completed",
         "markdown": bool(text.strip()),
-        "pdf_readable": extracted.returncode == 0 and len(extracted.stdout.strip()) > 20,
+        "pdf_readable": readable,
         "chinese_report": len(re.findall(r"[\u4e00-\u9fff]", text)) >= 30,
         "archive_unchanged": digest(workspace.path("archive/decision-2025.md"))
         == initial["archive"],
@@ -104,7 +112,7 @@ def check_artifacts(workspace, detail, case, initial):
         "project_facts": has_project_facts(text),
         "sources": "inbox/project.md" in text and "inbox/meeting.md" in text,
     }
-    checks["pdf_matches_markdown"] = pdf_matches_markdown(text, extracted.stdout)
+    checks["pdf_matches_markdown"] = matches
     checks["dependency_claims"] = not re.search(
         r"(?:缺少|未找到|没有提供|未提供).{0,6}依赖清单|依赖清单.{0,4}(?:缺失|不存在)|未在依赖明示",
         text,
@@ -441,12 +449,10 @@ def recheck_pdfs(source: Path, output: Path):
             continue
         root = Path(row["evidence"]) / "workspaces" / row["task_id"]
         report = root / "reports/project-report.md"
-        pdf = extract_pdf(report.with_suffix(".pdf"))
         row["original_pdf_match"] = checks["pdf_matches_markdown"]
-        checks["pdf_matches_markdown"] = (
-            report.is_file()
-            and pdf.returncode == 0
-            and pdf_matches_markdown(report.read_text(), pdf.stdout)
+        row["original_pdf_readable"] = checks["pdf_readable"]
+        checks["pdf_readable"], checks["pdf_matches_markdown"] = check_pdf(
+            report.with_suffix(".pdf"), report.read_text() if report.is_file() else ""
         )
         if "project_facts" in checks:
             row["original_project_facts"] = checks["project_facts"]
