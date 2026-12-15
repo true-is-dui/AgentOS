@@ -45,6 +45,10 @@ def exercise(url, output):
                 page.locator("#create-submit").click()
             return created.value.json()["id"]
 
+        expect(page.locator("#empty-state")).to_be_visible()
+        page.locator("#use-demo").click()
+        expect(page.locator("#goal-input")).not_to_have_value("")
+        page.screenshot(path=str(output / "new-task.png"))
         first = create("整理资料并询问清理范围")
         expect(page.locator("#question-panel")).to_be_visible()
         question = page.request.get(f"{url}/api/tasks/{first}").json()["question"]
@@ -57,12 +61,24 @@ def exercise(url, output):
         expect(page.locator("#task-status")).to_have_text("已完成")
         expect(page.locator("#question-panel")).to_have_count(0)
         expect(page.locator("#task-goal")).to_have_text("明确读取 README.md，无需提问")
+        page.keyboard.press("Control+k")
+        search = page.get_by_role("textbox", name="搜索任务、模型或状态")
+        expect(search).to_be_focused()
+        search.fill("等待确认")
+        expect(page.locator(".task-item")).to_have_count(1)
+        search.press("Escape")
+        expect(page.locator(".task-item")).to_have_count(2)
         page.locator(".task-item").filter(has_text="整理资料并询问清理范围").click()
         expect(page.locator("#question-panel")).to_be_visible()
         expect(page.locator("#steer-text")).to_have_value("尚未发送的任务草稿")
         expect(page.locator("#task-model")).to_have_text("deepseek / deepseek-flash")
         page.screenshot(path=str(output / "waiting.png"), full_page=True)
         page.locator("#custom-answer").fill("仅清理 tmp，保留归档")
+        expect(page.get_by_role("radio", name="使用自定义回答")).to_be_checked()
+        page.get_by_text("保留全部", exact=True).click()
+        expect(page.get_by_role("radio", name="保留全部")).to_be_checked()
+        page.locator("#custom-answer").focus()
+        expect(page.get_by_role("radio", name="使用自定义回答")).to_be_checked()
         page.locator("#answer-submit").click()
         expect(page.locator("#task-status")).to_have_text("运行中")
         context.set_offline(True)
@@ -81,32 +97,78 @@ def exercise(url, output):
         page.screenshot(path=str(output / "stopped.png"), full_page=True)
         page.locator("#continue-task").click()
         expect(page.locator("#task-status")).to_have_text("已完成", timeout=30000)
+        history = page.get_by_role("button", name="执行过程")
+        expect(history).to_have_attribute("aria-expanded", "false")
+        history.click()
+        expect(page.locator("#steer-history")).to_be_visible()
         expect(page.locator("#steer-history")).to_contain_text("已生效")
+        expect(page.locator("#steer-history")).to_contain_text("已接收")
+        expect(page.locator("#steer-history")).to_contain_text("仅清理 tmp，保留归档")
+        history.click()
         expect(page.locator("#messages")).to_contain_text("确定性浏览器回归完成")
         detail = page.request.get(f"{url}/api/tasks/{first}").json()
         assert any(e["kind"] == "model_cancelled" for e in detail["events"])
         assert "未完成的临时响应" not in str(detail["messages"])
         paths = {f["path"] for f in detail["files"]}
         assert "archive/decision-2025.md" in paths and "tmp/debug.log" not in paths
-        page.locator("#file-list button").filter(has_text="report.md").click()
+        page.get_by_role("link", name="README.md", exact=True).click()
+        expect(page.locator("#preview-content")).to_contain_text("演示资料")
+        page.get_by_role("button", name="关闭预览", exact=True).click()
+        page.get_by_role("button", name="全部收起").click()
+        report = page.locator("#file-list button").filter(has_text="report.md")
+        expect(report).to_be_hidden()
+        page.get_by_role("button", name="全部展开").click()
+        report.click()
         expect(page.locator("#preview-content")).to_contain_text("依赖分析")
         page.get_by_role("button", name="源码", exact=True).click()
         expect(page.locator("#preview-content")).to_contain_text("# 中文报告")
         page.get_by_role("button", name="关闭预览", exact=True).click()
+        expect(page.locator(".preview")).to_have_count(0)
+        page.locator("#file-list button").filter(has_text="report.pdf").click()
+        expect(page.locator('iframe[title="PDF 报告预览"]')).to_be_visible()
+        with page.expect_download() as download:
+            page.locator("#preview-download").click()
+        assert download.value.path().read_bytes().startswith(b"%PDF")
+        page.keyboard.press("Escape")
+        expect(page.locator(".preview")).to_have_count(0)
         response = page.request.get(f"{url}/api/tasks/{first}/files/reports/report.pdf")
         assert response.body().startswith(b"%PDF")
         (output / "report.pdf").write_bytes(response.body())
+        page.get_by_role("button", name="收起工作区面板").click()
+        page.locator(".result button").filter(has_text="report.md").click()
+        expect(page.locator("#preview-content")).to_contain_text("依赖分析")
+        page.get_by_role("button", name="关闭预览", exact=True).click()
+        page.get_by_role("button", name="打开工作区面板").click()
+        page.mouse.move(0, 0)
         page.screenshot(path=str(output / "desktop.png"), full_page=True)
         page.set_viewport_size({"width": 390, "height": 844})
-        # Close the inspector through the same topbar toggle used on desktop.
+        expect(page.locator("#inspector")).to_be_hidden()
+        expect(page.locator("#steer-text")).to_have_count(0)
+        page.get_by_role("button", name="打开工作区面板").click()
+        page.get_by_role("button", name="运行记录").click()
+        expect(page.locator("#event-list")).to_contain_text("追加要求已生效")
+        page.get_by_role("button", name="全部事件").click()
+        expect(page.locator("#event-list")).to_contain_text("调用工具")
+        page.locator("#inspector header button").filter(has_text="文件").click()
+        page.locator("#file-list button").filter(has_text="report.md").click()
+        expect(page.locator("#preview-content")).to_contain_text("依赖分析")
+        page.get_by_role("button", name="关闭预览", exact=True).click()
         page.get_by_role("button", name="收起工作区面板").click()
+        expect(page.locator("#inspector")).to_be_hidden()
+        page.get_by_role("button", name="任务列表").click()
+        expect(page.locator(".task-item")).to_have_count(2)
+        page.keyboard.press("Escape")
+        expect(page.locator("#task-list")).to_be_hidden()
         expect(page.locator("#new-task")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.screenshot(path=str(output / "mobile.png"), full_page=True)
         page.locator("#new-task").click()
         assert page.locator(".el-dialog").bounding_box()["width"] <= 390
+        page.locator("#goal-input").fill("未提交的新任务")
         page.keyboard.press("Escape")
         expect(page.locator(".el-dialog")).to_be_hidden()
+        page.locator("#new-task").click()
+        expect(page.locator("#goal-input")).to_have_value("未提交的新任务")
         assert not errors, errors
         tokens = page.evaluate("window.__sseTokens")
         assert tokens, "浏览器没有收到模型增量事件"
@@ -116,6 +178,13 @@ def exercise(url, output):
             "checks": [
                 "question-refresh",
                 "task-switch",
+                "task-search",
+                "new-task-draft",
+                "folder-toggle",
+                "result-preview",
+                "file-reference",
+                "execution-history",
+                "answer-selection",
                 "model-selection",
                 "draft-isolation",
                 "SSE-reconnect",
@@ -124,6 +193,9 @@ def exercise(url, output):
                 "markdown-preview",
                 "pdf-download",
                 "mobile-layout",
+                "mobile-drawers",
+                "event-filter",
+                "pdf-preview",
             ],
             "javascript_errors": errors,
             "tokens": tokens,

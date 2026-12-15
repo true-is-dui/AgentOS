@@ -72,7 +72,7 @@ class BrowserModel(BaseChatModel):
                 message=AIMessageChunk(content="", tool_calls=message.tool_calls)
             )
         else:
-            for text in ["确定性", "浏览器", "回归完成"]:
+            for text in ["确定性", "浏览器", "回归完成", "。工作区说明见 `README.md`。"]:
                 yield ChatGenerationChunk(message=AIMessageChunk(content=text))
                 await asyncio.sleep(0.08)
 
