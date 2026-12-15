@@ -119,3 +119,10 @@ def test_pdf_check_uses_rendered_emphasis_and_keeps_path_punctuation():
     md = "_来源：inbox/front_end.json_"
     assert pdf_matches_markdown(md, "来源：inbox/\n1\n\n\ffront_end.json")
     assert not pdf_matches_markdown(md, "来源：inbox/frontend.json")
+
+
+def test_project_facts_accept_package_names_without_partial_matches():
+    from scripts.compare import has_project_facts
+
+    assert has_project_facts("预约设备 fastapi==0.115.6 vue ^3.5.13")
+    assert not has_project_facts("预约设备 fastapi-helper vuex")

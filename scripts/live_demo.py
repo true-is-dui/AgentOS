@@ -66,7 +66,7 @@ def main():
         "steered": steered,
         "stopped": stopped,
         "elapsed_seconds": round(time.monotonic() - started, 3),
-        "model": config["model"],
+        "model": task["model"],
     }
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -79,7 +79,7 @@ def main():
     reports = [p for p in paths if p.endswith(".md") and p.startswith("reports/")]
     assert reports and any(p.endswith(".pdf") for p in paths)
     report = client.get(path + "/files/" + reports[0]).text
-    assert "依赖" in report and "FastAPI" in report
+    assert "依赖" in report and "fastapi" in report.casefold()
     assert all(s["applied_at"] for s in task["steers"])
     assert len({op["call_id"] for op in task["operations"]}) == len(task["operations"])
     print(json.dumps(task["demo"] | task["metrics"], ensure_ascii=False), flush=True)

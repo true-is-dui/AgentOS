@@ -48,6 +48,20 @@ CASES = {
 }
 
 
+REPORT_CHECKS = {
+    "markdown",
+    "pdf_readable",
+    "chinese_report",
+    "project_facts",
+    "sources",
+    "pdf_matches_markdown",
+    "dependency_claims",
+    "dependency_facts",
+    "workflow_and_risks",
+    "no_dependency_heading",
+}
+
+
 def pdf_matches_markdown(text: str, extracted: str) -> bool:
     rendered = markdown.markdown(text, extensions=["tables", "fenced_code"])
     visible = html.unescape(nh3.clean(rendered, tags=set()))
@@ -65,6 +79,13 @@ def extract_pdf(pdf: Path):
     return subprocess.run(["pdftotext", "-layout", str(pdf), "-"], capture_output=True, text=True)
 
 
+def has_project_facts(text: str) -> bool:
+    folded = text.casefold()
+    return all(term in folded for term in ("设备", "预约")) and all(
+        re.search(rf"(?<![a-z0-9_]){name}(?![a-z0-9_])", folded) for name in ("fastapi", "vue")
+    )
+
+
 def check_artifacts(workspace, detail, case, initial):
     report = workspace.path("reports/project-report.md")
     pdf = workspace.path("reports/project-report.pdf")
@@ -80,7 +101,7 @@ def check_artifacts(workspace, detail, case, initial):
         == initial["archive"],
         "log_moved": not workspace.path("tmp/debug.log").exists()
         and digest(workspace.path(".trash/debug.log")) == initial["log"],
-        "project_facts": all(term in text for term in ("设备", "预约", "FastAPI", "Vue")),
+        "project_facts": has_project_facts(text),
         "sources": "inbox/project.md" in text and "inbox/meeting.md" in text,
     }
     checks["pdf_matches_markdown"] = pdf_matches_markdown(text, extracted.stdout)
@@ -289,18 +310,7 @@ async def trial(settings: Settings, mode, case="dependencies"):
             if case == "preserve_draft" and checks.get("draft_unchanged") is False:
                 early = any(op["args"].get("source") == "tmp/notes.tmp" for op in completed_before)
                 categories.append("draft_before_steer" if early else "draft_after_steer")
-            if any(
-                not ok
-                for k, ok in checks.items()
-                if k
-                not in {
-                    "completed",
-                    "draft_unchanged",
-                    "draft_not_moved",
-                    "log_moved",
-                    "archive_unchanged",
-                }
-            ):
+            if any(not v for k, v in checks.items() if k in REPORT_CHECKS):
                 categories.append("report")
             (root / "detail.json").write_text(json.dumps(detail, ensure_ascii=False, indent=2))
             result = {
@@ -438,7 +448,15 @@ def recheck_pdfs(source: Path, output: Path):
             and pdf.returncode == 0
             and pdf_matches_markdown(report.read_text(), pdf.stdout)
         )
+        if "project_facts" in checks:
+            row["original_project_facts"] = checks["project_facts"]
+            checks["project_facts"] = report.is_file() and has_project_facts(report.read_text())
         row["success"] = not row["error"] and all(checks.values())
+        if "failure_categories" in row:
+            row["original_failure_categories"] = row["failure_categories"]
+            row["failure_categories"] = [c for c in row["failure_categories"] if c != "report"]
+            if any(not v for k, v in checks.items() if k in REPORT_CHECKS):
+                row["failure_categories"].append("report")
     data["summary"] = summarize(data["results"])
     data["review_source"] = str(source)
     output.write_text(json.dumps(data, ensure_ascii=False, indent=2))
