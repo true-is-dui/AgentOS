@@ -45,9 +45,14 @@ def exercise(url, output):
                 page.locator("#create-submit").click()
             return created.value.json()["id"]
 
-        expect(page.locator("#empty-state")).to_be_visible()
+        expect(page.locator("#new-task-view")).to_be_visible()
+        goal_input = page.locator("#goal-input")
+        expect(goal_input).to_have_value("")
+        expect(page.locator("#create-submit")).to_be_disabled()
         page.locator("#use-demo").click()
-        expect(page.locator("#goal-input")).not_to_have_value("")
+        expect(goal_input).not_to_have_value("")
+        expect(page.locator("#create-submit")).to_be_enabled()
+        assert page.request.get(f"{url}/api/tasks").json() == []
         page.screenshot(path=str(output / "new-task.png"))
         first = create("整理资料并询问清理范围")
         expect(page.locator("#question-panel")).to_be_visible()
@@ -56,6 +61,20 @@ def exercise(url, output):
         expect(page.locator("#question-panel")).to_be_visible()
         assert page.request.get(f"{url}/api/tasks/{first}").json()["question"] == question
         page.locator("#steer-text").fill("尚未发送的任务草稿")
+        page.locator("#new-task").click()
+        expect(page.locator("#new-task-view")).to_be_visible()
+        expect(page.locator("#inspector")).to_be_hidden()
+        expect(page.locator("#question-panel")).to_be_hidden()
+        expect(page.locator(".task-item[aria-current=true]")).to_have_count(0)
+        expect(goal_input).to_have_value("")
+        goal_input.fill("保留已有的任务目标")
+        page.get_by_role("button", name="只读检索", exact=True).click()
+        expect(goal_input).not_to_have_value("保留已有的任务目标")
+        page.get_by_role("button", name="撤销").click()
+        expect(goal_input).to_have_value("保留已有的任务目标")
+        page.get_by_role("button", name="返回原任务").click()
+        expect(page.locator("#question-panel")).to_be_visible()
+        expect(page.locator("#steer-text")).to_have_value("尚未发送的任务草稿")
         second = create("明确读取 README.md，无需提问", "openai / gpt-4.1-mini")
         expect(page.locator("#task-model")).to_have_text("openai / gpt-4.1-mini")
         expect(page.locator("#task-status")).to_have_text("已完成")
@@ -163,10 +182,14 @@ def exercise(url, output):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.screenshot(path=str(output / "mobile.png"), full_page=True)
         page.locator("#new-task").click()
-        assert page.locator(".el-dialog").bounding_box()["width"] <= 390
+        expect(page.locator("#new-task-view")).to_be_visible()
+        expect(page.locator(".el-dialog")).to_have_count(0)
+        expect(goal_input).to_have_value("")
+        assert page.locator("#new-task-view").evaluate("el => el.scrollWidth <= el.clientWidth")
         page.locator("#goal-input").fill("未提交的新任务")
         page.keyboard.press("Escape")
-        expect(page.locator(".el-dialog")).to_be_hidden()
+        expect(page.locator("#new-task-view")).to_be_hidden()
+        expect(page.locator("#task-goal")).to_have_text("整理资料并询问清理范围")
         page.locator("#new-task").click()
         expect(page.locator("#goal-input")).to_have_value("未提交的新任务")
         assert not errors, errors
@@ -180,6 +203,8 @@ def exercise(url, output):
                 "task-switch",
                 "task-search",
                 "new-task-draft",
+                "example-undo",
+                "new-task-navigation",
                 "folder-toggle",
                 "result-preview",
                 "file-reference",

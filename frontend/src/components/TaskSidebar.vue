@@ -67,7 +67,13 @@ defineExpose({ focusSearch, clearFilter });
       </button>
     </header>
 
-    <button :id="drawer ? undefined : 'new-task'" class="btn primary" @click="$emit('create')">
+    <button
+      :id="drawer ? undefined : 'new-task'"
+      class="btn"
+      :class="{ primary: selectedId }"
+      :aria-current="!selectedId ? 'page' : undefined"
+      @click="$emit('create')"
+    >
       <Plus />新建任务
     </button>
 
@@ -159,7 +165,7 @@ strong {
 header button {
   margin-left: auto;
 }
-.primary {
+.sidebar > .btn {
   height: 39px;
   flex: none;
 }

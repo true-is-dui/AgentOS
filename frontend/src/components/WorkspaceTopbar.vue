@@ -9,6 +9,7 @@ defineProps<{
   busy: boolean;
   showNavigation: boolean;
   showInspector: boolean;
+  creating: boolean;
 }>();
 
 defineEmits<{
@@ -61,7 +62,7 @@ defineEmits<{
         <VideoPlay />{{ task.status === "failed" ? "重试" : "继续运行" }}
       </button>
       <button
-        v-if="showNavigation"
+        v-if="showNavigation && !creating"
         id="new-task"
         class="icon-btn"
         aria-label="新建任务"

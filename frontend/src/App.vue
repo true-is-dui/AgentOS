@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import { ElConfigProvider, ElDialog, ElDrawer } from "element-plus";
+import { ElConfigProvider, ElDrawer } from "element-plus";
 import zhCn from "element-plus/es/locale/lang/zh-cn";
 import { Close, Loading } from "@element-plus/icons-vue";
 import TaskForm from "@/components/TaskForm.vue";
-import EmptyWorkspace from "@/components/EmptyWorkspace.vue";
 import FilePreviewDialog from "@/components/FilePreviewDialog.vue";
 import TaskInspector from "@/components/TaskInspector.vue";
 import TaskSidebar from "@/components/TaskSidebar.vue";
@@ -50,7 +49,8 @@ const hideSidebar = ref(false);
 const hideInspector = ref(false);
 const showSidebar = computed(() => !mobile.value && !hideSidebar.value);
 const showInspector = computed(() => !narrow.value && !hideInspector.value);
-const empty = computed(() => !loading.value && !selectedId.value);
+const creating = computed(() => createOpen.value || (!loading.value && !selectedId.value));
+const activeId = computed(() => (creating.value ? null : selectedId.value));
 
 function updateLayout() {
   mobile.value = small.matches;
@@ -66,10 +66,13 @@ function navigate() {
 function openCreate() {
   drawer.value = null;
   clearError();
-  if (empty.value) {
-    if (!goalDraft.value) goalDraft.value = config.value?.demo_prompt ?? "";
-    form.value?.focus();
-  } else createOpen.value = true;
+  createOpen.value = true;
+  nextTick(() => form.value?.focus());
+}
+
+function closeCreate() {
+  clearError();
+  createOpen.value = false;
 }
 
 async function submitGoal(goal: string, model: ModelChoice) {
@@ -82,12 +85,14 @@ async function submitGoal(goal: string, model: ModelChoice) {
 }
 
 function chooseTask(id: string) {
+  if (creating.value && busy.value) return;
   drawer.value = null;
+  closeCreate();
   selectTask(id);
 }
 
 function handleShortcut(event: KeyboardEvent) {
-  if (event.isComposing || createOpen.value || preview.value) return;
+  if (event.isComposing || preview.value || event.defaultPrevented) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
     event.preventDefault();
     navigate();
@@ -117,7 +122,8 @@ onUnmounted(() => {
       <aside v-if="showSidebar" class="navigation" aria-label="任务导航">
         <TaskSidebar
           ref="sidebar"
-          v-bind="{ tasks, selectedId, connected, interrupted }"
+          v-bind="{ tasks, connected, interrupted }"
+          :selected-id="activeId"
           :drawer="false"
           @create="openCreate"
           @select="chooseTask"
@@ -126,8 +132,9 @@ onUnmounted(() => {
       </aside>
       <main id="main-content">
         <WorkspaceTopbar
-          v-if="!empty || !showSidebar"
-          :task="currentTask"
+          v-if="!creating || !showSidebar"
+          :task="creating ? null : currentTask"
+          :creating="creating"
           :busy="busy"
           :show-navigation="!showSidebar"
           :show-inspector="!showInspector"
@@ -144,32 +151,28 @@ onUnmounted(() => {
         <div v-if="configError" class="banner" role="alert">
           无法读取模型配置 <button @click="loadConfig">重新加载</button>
         </div>
-        <div
-          v-if="errorMessage && !createOpen && !empty"
-          id="error-banner"
-          class="banner error"
-          role="alert"
-        >
+        <div v-if="errorMessage && !creating" id="error-banner" class="banner error" role="alert">
           {{ errorMessage }}
           <button class="icon-btn" aria-label="关闭提示" @click="clearError">
             <Close />
           </button>
         </div>
 
-        <EmptyWorkspace v-if="empty && !createOpen">
-          <TaskForm
-            ref="form"
-            v-model="goalDraft"
-            v-model:selection="modelDraft"
-            inline
-            :config="config"
-            :busy="busy"
-            :error="errorMessage"
-            @submit="submitGoal"
-          />
-        </EmptyWorkspace>
+        <TaskForm
+          v-if="creating"
+          ref="form"
+          v-model="goalDraft"
+          v-model:selection="modelDraft"
+          :config="config"
+          :busy="busy"
+          :can-cancel="Boolean(selectedId)"
+          :error="errorMessage"
+          @cancel="closeCreate"
+          @submit="submitGoal"
+        />
         <TaskWorkspace
-          v-else-if="currentTask"
+          v-if="currentTask"
+          v-show="!creating"
           :key="currentTask.id"
           :task="currentTask"
           :streaming-text="streamingText"
@@ -178,10 +181,12 @@ onUnmounted(() => {
           @answer="submitAnswer($event.interruptId, $event.answer)"
           @preview="preview = $event"
         />
-        <div v-else class="loading" role="status"><Loading class="spin" />正在加载任务…</div>
+        <div v-else-if="!creating" class="loading" role="status">
+          <Loading class="spin" />正在加载任务…
+        </div>
       </main>
 
-      <div v-if="selectedId && showInspector" class="workspace">
+      <div v-if="activeId && showInspector" class="workspace">
         <TaskInspector
           v-if="currentTask"
           :key="currentTask.id"
@@ -203,7 +208,8 @@ onUnmounted(() => {
     >
       <TaskSidebar
         ref="sidebar"
-        v-bind="{ tasks, selectedId, connected, interrupted }"
+        v-bind="{ tasks, connected, interrupted }"
+        :selected-id="activeId"
         drawer
         @create="openCreate"
         @select="chooseTask"
@@ -226,28 +232,6 @@ onUnmounted(() => {
       />
     </ElDrawer>
 
-    <ElDialog
-      v-model="createOpen"
-      title="新建任务"
-      width="620px"
-      align-center
-      destroy-on-close
-      :close-on-click-modal="false"
-      :show-close="!busy"
-      :close-on-press-escape="!busy"
-      @opened="form?.focus()"
-      @close="clearError"
-    >
-      <TaskForm
-        ref="form"
-        v-model="goalDraft"
-        v-model:selection="modelDraft"
-        :config="config"
-        :busy="busy"
-        :error="errorMessage"
-        @submit="submitGoal"
-      />
-    </ElDialog>
     <FilePreviewDialog
       v-if="currentTask && preview"
       :task-id="currentTask.id"
