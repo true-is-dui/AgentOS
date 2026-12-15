@@ -79,13 +79,17 @@ export function buildTimeline(task: TaskDetail) {
       const item = step(call);
       if (item.name === "ask_user" && task.question && !item.result && item.state !== "skipped")
         continue;
+      if (item.name === "ask_user" && item.state === "done") {
+        entries.push({ key: call.id, kind: "agent", text: item.target });
+        entries.push({ key: call.id + "-answer", kind: "user", text: item.result });
+        continue;
+      }
       const previous = entries.at(-1);
       if (
         previous?.kind === "tools" &&
         previous.steps[0].name === item.name &&
         item.state === "done" &&
-        previous.steps[0].state === "done" &&
-        item.name !== "ask_user"
+        previous.steps[0].state === "done"
       ) {
         previous.steps.push(item);
       } else {

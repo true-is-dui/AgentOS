@@ -83,6 +83,7 @@ def main():
             path for path in paths if path.startswith("reports/") and path.endswith(".md")
         )
         pdf = next(path for path in paths if path.startswith("reports/") and path.endswith(".pdf"))
+        page.get_by_role("button", name="打开工作区面板").click()
         page.locator("#file-list .file-link").filter(has_text=markdown).click()
         expect(page.locator("#preview-content")).to_contain_text("依赖")
         page.get_by_role("button", name="关闭预览", exact=True).click()

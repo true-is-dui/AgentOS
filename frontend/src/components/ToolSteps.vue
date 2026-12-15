@@ -32,7 +32,6 @@ const labels = {
   skipped: "已跳过",
   error: "失败",
 };
-const answered = computed(() => first.value.name === "ask_user" && first.value.state === "done");
 const groupLabel = computed(() => {
   if (first.value.name === "read_file") return `读取了 ${props.steps.length} 个文件`;
   if (first.value.name === "move_file") return `移动了 ${props.steps.length} 个文件`;
@@ -46,30 +45,22 @@ const groupLabel = computed(() => {
       <component :is="icons[first.name] ?? Document" />
       <span v-if="steps.length > 1">{{ groupLabel }}</span>
       <template v-else>
-        <span class="verb">{{ answered ? "已回答" : first.label }}</span>
+        <span class="verb">{{ first.label }}</span>
         <span v-if="first.state !== 'done'" class="state">{{ labels[first.state] }}</span>
-        <span class="target" :title="answered ? first.result : first.target">
-          {{ answered ? first.result : first.target }}
+        <span class="target" :title="first.target">
+          {{ first.target }}
         </span>
       </template>
       <ArrowRight class="arrow" />
     </summary>
     <div class="details">
       <div v-for="item in steps" :key="item.id">
-        <template v-if="answered">
-          <p>{{ item.target }}</p>
-          <p>{{ item.result }}</p>
-        </template>
-        <template v-else>
-          <strong v-if="steps.length > 1">{{ item.target }}</strong>
-          <pre
-            v-if="
-              Object.keys(item.args).length && (steps.length === 1 || item.name !== 'read_file')
-            "
-            >{{ JSON.stringify(item.args, null, 2) }}</pre
-          >
-          <pre v-if="item.result">{{ item.result }}</pre>
-        </template>
+        <strong v-if="steps.length > 1">{{ item.target }}</strong>
+        <pre
+          v-if="Object.keys(item.args).length && (steps.length === 1 || item.name !== 'read_file')"
+          >{{ JSON.stringify(item.args, null, 2) }}</pre
+        >
+        <pre v-if="item.result">{{ item.result }}</pre>
       </div>
     </div>
   </details>
@@ -137,14 +128,12 @@ details[open] .arrow {
   color: var(--ink);
 }
 .details div + div,
-pre + pre,
-p + p {
+pre + pre {
   border-top: 1px solid var(--line);
   margin-top: 10px;
   padding-top: 10px;
 }
-pre,
-p {
+pre {
   white-space: pre-wrap;
 }
 pre {

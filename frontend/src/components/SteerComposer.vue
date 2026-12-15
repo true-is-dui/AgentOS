@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useSteerDraft } from "@/composables/useSteerDraft";
-import { Top } from "@element-plus/icons-vue";
-import { ElInput } from "element-plus";
+import { VideoPlay } from "@element-plus/icons-vue";
+import MessageComposer from "./MessageComposer.vue";
 import type { TaskStatus } from "@/types/api";
 
 const props = defineProps<{
@@ -11,9 +11,11 @@ const props = defineProps<{
   busy: boolean;
   onSteer: (text: string) => Promise<boolean>;
 }>();
-const emit = defineEmits<{ sent: [] }>();
+const emit = defineEmits<{ sent: []; stop: []; continue: [] }>();
 const text = useSteerDraft(props.taskId);
 
+const canStop = computed(() => ["running", "stopping"].includes(props.status));
+const canResume = computed(() => ["stopped", "failed"].includes(props.status));
 const hint = computed(() => {
   switch (props.status) {
     case "running":
@@ -38,104 +40,67 @@ async function send() {
 </script>
 
 <template>
-  <form
-    class="composer"
-    @submit.prevent="send"
-    @keydown.ctrl.enter.prevent="send"
-    @keydown.meta.enter.prevent="send"
+  <MessageComposer
+    v-model="text"
+    input-id="steer-text"
+    submit-id="steer-submit"
+    label="追加要求"
+    placeholder="追加要求或调整任务范围"
+    submit-label="发送要求"
+    :ready="!busy && !!text.trim()"
+    :hide-send="(canStop || canResume) && !text.trim()"
+    @send="send"
   >
-    <div class="field">
-      <ElInput
-        id="steer-text"
-        v-model="text"
-        type="textarea"
-        aria-label="追加要求"
-        aria-describedby="steer-hint"
-        :autosize="{ minRows: 1, maxRows: 5 }"
-        :maxlength="12000"
-        resize="none"
-        placeholder="追加要求或修改任务范围…"
-      />
+    <span id="steer-hint">{{ hint }}</span>
+    <template #actions>
       <button
-        id="steer-submit"
-        class="btn primary"
-        type="submit"
-        :disabled="busy || !text.trim()"
-        aria-label="发送要求"
-        title="发送要求"
+        v-if="canStop"
+        id="stop-task"
+        class="stop"
+        :class="{ secondary: text.trim() }"
+        type="button"
+        title="停止运行"
+        aria-label="停止运行"
+        :disabled="busy || status === 'stopping'"
+        @click="emit('stop')"
       >
-        <Top />
+        <i />
       </button>
-    </div>
-    <div id="steer-hint">
-      <span>{{ hint }}</span>
-      <span>Ctrl / ⌘ + Enter 发送</span>
-    </div>
-  </form>
+      <button
+        v-if="canResume"
+        id="continue-task"
+        class="btn"
+        :class="{ primary: !text.trim() }"
+        type="button"
+        :disabled="busy"
+        @click="emit('continue')"
+      >
+        <VideoPlay />{{ status === "failed" ? "重试" : "继续运行" }}
+      </button>
+    </template>
+  </MessageComposer>
 </template>
 
 <style scoped>
-.composer {
-  padding-block: 12px max(17px, env(safe-area-inset-bottom));
-}
-.field {
-  border-radius: 15px;
-  padding: 10px 11px 10px 16px;
-  border: 1px solid #d6d9e2;
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
-  box-shadow: 0 3px 12px #1c21410a;
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
-}
-.field:focus-within {
-  border-color: #948bec;
-  box-shadow: var(--ring);
-}
-.field :deep(.el-textarea__inner) {
-  padding: 6px 0;
-  font-size: 15px;
-  line-height: 22px;
-  box-shadow: none;
-  background: none;
-}
-button.btn {
-  width: 34px;
-  min-height: 34px;
-  padding: 0;
-  border-radius: 10px;
-}
-button svg {
-  width: 20px;
-  height: 20px;
-}
-button:disabled {
-  background: var(--hover);
-  color: var(--muted);
-  opacity: 1;
-  box-shadow: none;
-}
 #steer-hint {
-  display: flex;
-  justify-content: space-between;
-  color: var(--muted);
-  margin: 7px 5px 0;
-  font-size: 12px;
+  margin: 0 auto 0 6px;
 }
-@media (max-width: 620px) {
-  .composer {
-    padding-block: 8px max(10px, env(safe-area-inset-bottom));
-  }
-  .field {
-    padding: 7px 8px 7px 12px;
-  }
-  .field :deep(.el-textarea__inner) {
-    font-size: 16px;
-  }
-  #steer-hint span + span {
-    display: none;
-  }
+.stop.secondary {
+  color: var(--ink);
+  background: var(--hover);
+}
+.stop.secondary:enabled:hover {
+  color: white;
+}
+#stop-task i {
+  width: 11px;
+  height: 11px;
+  background: currentColor;
+  border-radius: 2px;
+}
+#continue-task {
+  border-radius: 20px;
+  min-height: 34px;
+  padding-inline: 13px;
 }
 </style>

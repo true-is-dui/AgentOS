@@ -62,8 +62,7 @@ function confirmAnswer() {
 
 <style scoped>
 form {
-  margin-top: 10px;
-  padding: 19px 20px;
+  padding: 16px 18px;
   border: 1px solid #d9dae7;
   border-radius: 14px;
   box-shadow: 0 3px 12px #2c275007;
@@ -77,7 +76,7 @@ h2 {
 .options {
   display: grid;
   gap: 5px;
-  margin: 14px 0 16px;
+  margin: 10px 0 12px;
 }
 label,
 .custom {
@@ -85,7 +84,7 @@ label,
   border-radius: 8px;
   display: flex;
   align-items: flex-start;
-  padding: 10px 12px;
+  padding: 7px 10px;
   gap: 10px;
   font-size: 14px;
   cursor: pointer;
@@ -104,8 +103,8 @@ input {
 }
 label:has(input:checked),
 .custom.selected {
-  background: #f3f2ff;
-  border-color: #c6c2f8;
+  background: var(--rail);
+  border-color: #cdcdcd;
 }
 .recommended {
   margin-left: auto;
@@ -133,7 +132,6 @@ button {
 @media (max-width: 620px) {
   form {
     padding: 14px;
-    margin-left: -29px;
   }
   label,
   .custom {

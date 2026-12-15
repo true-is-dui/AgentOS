@@ -33,7 +33,9 @@ def exercise(url, output):
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url)
 
-        def create(goal, model=None):
+        goal_input = page.locator("#goal-input")
+
+        def create(goal, model=None, *, keyboard=False):
             page.locator("#new-task").click()
             if model:
                 page.locator(".el-select").click()
@@ -42,13 +44,20 @@ def exercise(url, output):
             with page.expect_response(
                 lambda r: r.url.endswith("/api/tasks") and r.request.method == "POST"
             ) as created:
-                page.locator("#create-submit").click()
+                if keyboard:
+                    goal_input.press("Enter")
+                else:
+                    page.locator("#create-submit").click()
             return created.value.json()["id"]
 
         expect(page.locator("#new-task-view")).to_be_visible()
-        goal_input = page.locator("#goal-input")
+        expect(goal_input).to_be_focused()
         expect(goal_input).to_have_value("")
         expect(page.locator("#create-submit")).to_be_disabled()
+        goal_input.fill("第一行")
+        goal_input.press("Shift+Enter")
+        expect(goal_input).to_have_value("第一行\n")
+        goal_input.dispatch_event("keydown", {"key": "Enter", "isComposing": True})
         page.locator("#use-demo").click()
         expect(goal_input).not_to_have_value("")
         expect(page.locator("#create-submit")).to_be_enabled()
@@ -75,7 +84,7 @@ def exercise(url, output):
         page.get_by_role("button", name="返回原任务").click()
         expect(page.locator("#question-panel")).to_be_visible()
         expect(page.locator("#steer-text")).to_have_value("尚未发送的任务草稿")
-        second = create("明确读取 README.md，无需提问", "openai / gpt-4.1-mini")
+        second = create("明确读取 README.md，无需提问", "openai / gpt-4.1-mini", keyboard=True)
         expect(page.locator("#task-model")).to_have_text("openai / gpt-4.1-mini")
         expect(page.locator("#task-status")).to_have_text("已完成")
         expect(page.locator("#question-panel")).to_have_count(0)
@@ -107,6 +116,7 @@ def exercise(url, output):
         expect(page.locator("#connection-banner")).to_have_count(0, timeout=20000)
         expect(page.locator("#steer-text")).to_have_value("尚未发送的任务草稿")
         page.locator("#steer-text").fill("保留归档目录，报告新增依赖分析")
+        expect(page.locator("#stop-task")).to_be_visible()
         page.locator("#steer-submit").click()
         page.locator("#stop-task").click()
         expect(page.locator("#task-status")).to_have_text("已停止")
@@ -116,14 +126,16 @@ def exercise(url, output):
         page.screenshot(path=str(output / "stopped.png"), full_page=True)
         page.locator("#continue-task").click()
         expect(page.locator("#task-status")).to_have_text("已完成", timeout=30000)
-        history = page.get_by_role("button", name="执行过程")
-        expect(history).to_have_attribute("aria-expanded", "false")
-        history.click()
         expect(page.locator("#steer-history")).to_be_visible()
         expect(page.locator("#steer-history")).to_contain_text("已生效")
         expect(page.locator("#steer-history")).to_contain_text("已接收")
-        expect(page.locator("#steer-history")).to_contain_text("仅清理 tmp，保留归档")
-        history.click()
+        expect(page.locator("#steer-history .user").first).to_have_text("仅清理 tmp，保留归档")
+        step = page.locator("#steer-history .step").first
+        expect(step.locator(".details")).to_be_hidden()
+        step.locator("summary").click()
+        expect(step.locator(".details")).to_be_visible()
+        step.locator("summary").click()
+        expect(step.locator(".details")).to_be_hidden()
         expect(page.locator("#messages")).to_contain_text("确定性浏览器回归完成")
         detail = page.request.get(f"{url}/api/tasks/{first}").json()
         assert any(e["kind"] == "model_cancelled" for e in detail["events"])
@@ -133,6 +145,8 @@ def exercise(url, output):
         page.get_by_role("link", name="README.md", exact=True).click()
         expect(page.locator("#preview-content")).to_contain_text("演示资料")
         page.get_by_role("button", name="关闭预览", exact=True).click()
+        expect(page.locator("#inspector")).to_be_hidden()
+        page.get_by_role("button", name="打开工作区面板").click()
         page.get_by_role("button", name="全部收起").click()
         report = page.locator("#file-list button").filter(has_text="report.md")
         expect(report).to_be_hidden()

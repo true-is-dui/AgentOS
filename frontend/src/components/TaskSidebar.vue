@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from "vue";
-import { Close, Fold, Plus, Search, TopRight } from "@element-plus/icons-vue";
+import { Close, Fold, EditPen, Search, TopRight } from "@element-plus/icons-vue";
 import type { TaskSummary } from "@/types/api";
 import { STATUS_NAMES, formatTime } from "@/utils/format";
 import TaskStatusIcon from "./TaskStatusIcon.vue";
@@ -14,6 +14,7 @@ const props = defineProps<{
 }>();
 
 defineEmits<{ create: []; select: [taskId: string]; close: [] }>();
+const searching = ref(false);
 const query = ref("");
 const search = ref<HTMLInputElement>();
 
@@ -27,17 +28,43 @@ const matches = computed(() => {
   );
 });
 
+const day = new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric" });
+const time = new Intl.DateTimeFormat("zh-CN", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+const groups = computed(() => {
+  const today = new Date();
+  const groups: { date: string; tasks: TaskSummary[] }[] = [];
+  for (const task of matches.value) {
+    const created = new Date(task.created_at);
+    const date =
+      created.toDateString() === today.toDateString()
+        ? "今天"
+        : created.getFullYear() === today.getFullYear()
+          ? day.format(created)
+          : created.toLocaleDateString("zh-CN");
+    const last = groups.at(-1);
+    if (last?.date === date) last.tasks.push(task);
+    else groups.push({ date, tasks: [task] });
+  }
+  return groups;
+});
+
 function focusSearch() {
-  search.value?.select();
+  searching.value = true;
+  nextTick(() => search.value?.select());
 }
 
 function clearFilter() {
   query.value = "";
+  searching.value = false;
 }
 
 function resetSearch() {
-  clearFilter();
-  nextTick(focusSearch);
+  query.value = "";
+  focusSearch();
 }
 
 function escapeSearch(event: KeyboardEvent) {
@@ -69,15 +96,17 @@ defineExpose({ focusSearch, clearFilter });
 
     <button
       :id="drawer ? undefined : 'new-task'"
-      class="btn"
-      :class="{ primary: selectedId }"
+      class="action"
       :aria-current="!selectedId ? 'page' : undefined"
       @click="$emit('create')"
     >
-      <Plus />新建任务
+      <EditPen />新建任务
     </button>
 
-    <div class="search">
+    <button v-if="!searching" class="action" @click="focusSearch">
+      <Search />搜索任务<kbd v-if="!drawer">Ctrl K</kbd>
+    </button>
+    <div v-else class="search">
       <Search />
       <input
         ref="search"
@@ -85,39 +114,41 @@ defineExpose({ focusSearch, clearFilter });
         type="text"
         placeholder="搜索任务"
         aria-label="搜索任务、模型或状态"
+        @blur="!query && (searching = false)"
         @keydown.esc="escapeSearch"
       />
       <button v-if="query" class="icon-btn" aria-label="清空搜索" @click.prevent="resetSearch">
         <Close />
       </button>
-      <kbd v-else-if="!drawer">Ctrl K</kbd>
     </div>
 
-    <div class="list-title">
-      {{ query.trim() ? "搜索结果" : "历史任务" }} <span>{{ matches.length }}</span>
-    </div>
     <nav id="task-list" aria-label="任务列表">
       <p v-if="!matches.length" class="empty">
         {{ query.trim() ? "没有匹配的任务" : "运行过的任务会出现在这里" }}
       </p>
-      <button
-        v-for="task in matches"
-        :key="task.id"
-        class="task-item"
-        :aria-current="task.id === selectedId ? 'true' : undefined"
-        :title="task.goal"
-        @click="$emit('select', task.id)"
-      >
-        <TaskStatusIcon :status="task.status" />
-        <span v-if="task.status === 'completed' && task.model" class="sr-only">已完成</span>
-        <span class="subject">{{ task.goal }}</span>
-        <span class="meta">
-          <span :title="STATUS_NAMES[task.status]">
-            {{ task.status === "completed" && task.model ? task.model : STATUS_NAMES[task.status] }}
-          </span>
-          <time :datetime="task.created_at">{{ formatTime(task.created_at, true) }}</time>
-        </span>
-      </button>
+      <section v-for="group in groups" :key="group.date">
+        <h2 class="list-title">{{ group.date }}</h2>
+        <button
+          v-for="task in group.tasks"
+          :key="task.id"
+          class="task-item"
+          :aria-current="task.id === selectedId ? 'true' : undefined"
+          :title="
+            [
+              task.goal,
+              STATUS_NAMES[task.status],
+              task.model,
+              formatTime(task.created_at, true),
+            ].join(' · ')
+          "
+          @click="$emit('select', task.id)"
+        >
+          <TaskStatusIcon v-if="task.status !== 'completed'" :status="task.status" />
+          <span class="sr-only">{{ STATUS_NAMES[task.status] }}</span>
+          <span class="subject">{{ task.goal }}</span>
+          <time :datetime="task.created_at">{{ time.format(new Date(task.created_at)) }}</time>
+        </button>
+      </section>
     </nav>
 
     <footer>
@@ -136,132 +167,101 @@ defineExpose({ focusSearch, clearFilter });
   display: flex;
   flex-direction: column;
   background: var(--rail);
-  padding: 0 14px;
+  padding: 0 11px;
 }
 header,
-.meta,
+.action,
+.search,
+.task-item,
 footer,
 footer span,
-footer a,
-.search,
-.list-title {
+footer a {
   display: flex;
   align-items: center;
+  gap: 9px;
 }
 header {
-  gap: 10px;
-  min-height: 72px;
-  padding: 0 2px 0 6px;
+  min-height: var(--bar);
+  padding-inline: 9px 2px;
+  margin-bottom: 8px;
 }
 .brand-mark {
-  width: 29px;
-  height: 29px;
+  width: 23px;
+  filter: grayscale(1);
 }
 strong {
-  font-size: 20px;
-  letter-spacing: -0.65px;
-  font-weight: 700;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
 }
-header button {
+header button,
+time,
+kbd {
   margin-left: auto;
 }
-.sidebar > .btn {
-  height: 39px;
-  flex: none;
-}
-.search {
-  gap: 8px;
-  height: 36px;
-  flex: none;
-  margin-top: 12px;
-  padding: 0 9px;
-  color: var(--muted);
-  border: 1px solid var(--line);
-  background: white;
-  border-radius: 8px;
-}
-.search:focus-within {
-  border-color: var(--accent);
-  box-shadow: var(--ring);
-}
-.search input {
-  width: 0;
-  flex: 1;
-  padding: 0;
-  border: none;
-  outline: none;
-  font-size: 13px;
-}
-.search button {
-  width: 25px;
-  height: 25px;
-  margin-right: -5px;
-}
-kbd {
-  font-size: 11px;
-  color: var(--muted);
-  font-family: inherit;
-}
-.list-title {
-  font-size: 12px;
-  font-weight: 550;
-  color: var(--muted);
-  padding: 26px 8px 9px;
-  gap: 7px;
-}
-nav {
-  flex: 1;
-  overflow-y: auto;
-  margin: 0 -8px;
-  padding: 0 5px 12px;
-}
+.action,
+.search,
 .task-item {
-  width: 100%;
-  text-align: left;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 5px 9px;
-  margin-bottom: 3px;
-  padding: 11px 10px;
+  padding-inline: 11px;
   border-radius: 9px;
+  width: 100%;
+  min-height: 38px;
 }
+.action,
+.search {
+  gap: 11px;
+  margin-bottom: 2px;
+}
+.action svg,
+.search > svg {
+  width: 18px;
+  height: 18px;
+}
+.action:hover,
 .task-item:hover {
   background: var(--hover);
 }
-.task-item[aria-current] {
-  background: var(--tint);
-  color: var(--accent-dark);
+[aria-current] {
+  background: #e8e8e8;
 }
-.task-item[aria-current] .subject {
-  font-weight: 600;
+.search {
+  background: white;
+  box-shadow: inset 0 0 0 1px #ccc;
 }
-.status-icon {
-  margin-top: 2px;
+.search input {
+  outline: 0;
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+}
+.list-title {
+  color: var(--muted);
+  padding: 14px 11px 6px;
+  font-size: 12px;
+  font-weight: 500;
+}
+nav {
+  margin-top: 9px;
+  overflow-y: auto;
+  flex: 1;
+  padding-bottom: 12px;
+}
+.task-item {
+  gap: 7px;
+  margin-bottom: 1px;
 }
 .subject {
-  line-height: 21px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.meta {
-  grid-column: 2;
-  justify-content: space-between;
-  color: var(--muted);
-  font-size: 12px;
-}
-.meta span {
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.meta time {
+time,
+kbd {
+  font: inherit;
+  font-size: 12px;
+  color: var(--muted);
   flex: none;
-}
-.meta {
-  gap: 5px;
 }
 .sr-only {
   position: absolute;

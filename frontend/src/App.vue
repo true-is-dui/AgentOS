@@ -46,7 +46,7 @@ const compact = window.matchMedia("(max-width: 1100px)");
 const mobile = ref(small.matches);
 const narrow = ref(compact.matches);
 const hideSidebar = ref(false);
-const hideInspector = ref(false);
+const hideInspector = ref(true);
 const showSidebar = computed(() => !mobile.value && !hideSidebar.value);
 const showInspector = computed(() => !narrow.value && !hideInspector.value);
 const creating = computed(() => createOpen.value || (!loading.value && !selectedId.value));
@@ -135,14 +135,11 @@ onUnmounted(() => {
           v-if="!creating || !showSidebar"
           :task="creating ? null : currentTask"
           :creating="creating"
-          :busy="busy"
           :show-navigation="!showSidebar"
           :show-inspector="!showInspector"
           @navigate="navigate"
           @create="openCreate"
           @inspect="narrow ? (drawer = 'files') : (hideInspector = false)"
-          @stop="stopCurrentTask"
-          @continue="continueCurrentTask"
         />
 
         <div v-if="interrupted" id="connection-banner" class="banner" role="status">
@@ -178,6 +175,8 @@ onUnmounted(() => {
           :streaming-text="streamingText"
           :busy="busy"
           :on-steer="submitSteer"
+          @stop="stopCurrentTask"
+          @continue="continueCurrentTask"
           @answer="submitAnswer($event.interruptId, $event.answer)"
           @preview="preview = $event"
         />

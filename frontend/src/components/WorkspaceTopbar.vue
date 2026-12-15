@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { Expand, FolderOpened, Plus, VideoPlay } from "@element-plus/icons-vue";
+import { Expand, FolderOpened, Plus } from "@element-plus/icons-vue";
 import type { TaskDetail } from "@/types/api";
 import { STATUS_NAMES } from "@/utils/format";
 import TaskStatusIcon from "./TaskStatusIcon.vue";
 
 defineProps<{
   task: TaskDetail | null;
-  busy: boolean;
   showNavigation: boolean;
   showInspector: boolean;
   creating: boolean;
@@ -16,8 +15,6 @@ defineEmits<{
   navigate: [];
   create: [];
   inspect: [];
-  stop: [];
-  continue: [];
 }>();
 </script>
 
@@ -43,24 +40,6 @@ defineEmits<{
     </template>
     <strong v-else-if="showNavigation">AgentOS</strong>
     <div class="actions">
-      <button
-        v-if="task && ['running', 'stopping'].includes(task.status)"
-        id="stop-task"
-        class="btn"
-        :disabled="busy || task.status === 'stopping'"
-        @click="$emit('stop')"
-      >
-        <i />停止运行
-      </button>
-      <button
-        v-if="task && ['stopped', 'failed'].includes(task.status)"
-        id="continue-task"
-        class="btn primary"
-        :disabled="busy"
-        @click="$emit('continue')"
-      >
-        <VideoPlay />{{ task.status === "failed" ? "重试" : "继续运行" }}
-      </button>
       <button
         v-if="showNavigation && !creating"
         id="new-task"
@@ -93,14 +72,14 @@ defineEmits<{
 }
 .topbar {
   min-height: var(--bar);
-  border-bottom: 1px solid var(--line);
+
   padding: 0 22px;
   gap: 14px;
 }
 #task-status {
   gap: 7px;
   flex: none;
-  font-weight: 600;
+  font-weight: 500;
 }
 #task-model {
   font-size: 13px;
@@ -117,15 +96,12 @@ defineEmits<{
   flex: none;
 }
 .btn {
-  font-size: 13px;
+  border-color: transparent;
+  box-shadow: none;
+  font-weight: 500;
+  font-size: 14px;
   min-height: 32px;
   padding: 0 11px;
-}
-#stop-task i {
-  width: 10px;
-  height: 10px;
-  background: var(--danger);
-  border-radius: 2px;
 }
 @media (max-width: 620px) {
   .topbar {

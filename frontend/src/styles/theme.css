@@ -1,21 +1,21 @@
 :root {
-  --ink: #20232c;
-  --muted: #636b7b;
-  --line: #e5e7ee;
-  --rail: #f6f7fa;
-  --hover: #eceef4;
-  --accent: #5549d6;
-  --accent-dark: #4036b3;
-  --tint: #e9e8fc;
+  --ink: #212121;
+  --muted: #696b70;
+  --line: #e9e9e9;
+  --rail: #f8f8f8;
+  --hover: #eeeeee;
+  --accent: #252525;
+  --accent-dark: #454545;
+  --tint: #ededed;
   --success: #14795c;
   --amber: #ad6209;
   --danger: #c23f40;
-  --ring: 0 0 0 3px #5549d619;
+  --ring: 0 0 0 3px #25252519;
   --bar: 61px;
   --mono: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
   --el-color-primary: var(--accent);
-  --el-color-primary-light-3: #746aec;
-  --el-color-primary-light-9: #f2f1ff;
+  --el-color-primary-light-3: #555555;
+  --el-color-primary-light-9: #f5f5f5;
   --el-color-primary-dark-2: var(--accent-dark);
   --el-text-color-primary: var(--ink);
   --el-text-color-regular: var(--ink);
@@ -119,8 +119,8 @@ summary::-webkit-details-marker {
   display: none;
 }
 ::selection {
-  background: #dedbff;
-  color: #262259;
+  background: #cde5ff;
+  color: #172636;
 }
 :focus-visible {
   outline: 2px solid var(--accent);
@@ -158,7 +158,7 @@ a.btn:hover {
   background: var(--accent);
   border-color: transparent;
   color: white;
-  box-shadow: 0 1px 2px #37308e25;
+  box-shadow: 0 1px 2px #00000010;
 }
 .btn.primary:enabled:hover {
   background: var(--accent-dark);
@@ -254,9 +254,9 @@ a.btn:hover {
 }
 
 .md-prose a {
-  color: var(--accent);
+  color: #205e9b;
   text-decoration: underline;
-  text-decoration-color: #c8c4ee;
+  text-decoration-color: #a5bfde;
   text-underline-offset: 3px;
 }
 .md-prose a:hover {
@@ -316,8 +316,8 @@ a.btn:hover {
   font-size: 0.87em;
   padding: 1px 5px;
   border-radius: 4px;
-  background: #f1f1f7;
-  color: #413e75;
+  background: #f4f4f4;
+  color: #343434;
 }
 
 .md-prose pre {

@@ -196,7 +196,7 @@ h3 {
   transform: rotate(90deg);
 }
 .folder {
-  color: #776bec;
+  color: var(--muted);
   width: 18px;
   height: 18px;
 }
