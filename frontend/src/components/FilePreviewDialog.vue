@@ -1,223 +1,192 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
+import { ElDialog } from "element-plus";
+import { Download, TopRight } from "@element-plus/icons-vue";
 import { agentOsApi, taskFileUrl } from "@/api/client";
 import type { WorkspaceFile } from "@/types/api";
-import { isMarkdownFile, isPdfFile } from "@/utils/format";
+import { formatSize, isMarkdownFile, isPdfFile } from "@/utils/format";
 import { renderMarkdown } from "@/utils/markdown";
 
-const props = defineProps<{
-  visible: boolean;
-  taskId: string | null;
-  file: WorkspaceFile | null;
-}>();
+const props = defineProps<{ taskId: string; file: WorkspaceFile }>();
+defineEmits<{ close: [] }>();
 
-const emit = defineEmits<{
-  "update:visible": [value: boolean];
-}>();
-
-const content = ref("正在读取文件…");
+const content = ref("");
 const loading = ref(false);
-const viewMode = ref<"rendered" | "raw">("rendered");
+const error = ref("");
+const raw = ref(false);
+const isMd = isMarkdownFile(props.file.path);
+const isPdf = isPdfFile(props.file.path);
+const url = taskFileUrl(props.taskId, props.file.path);
+const html = computed(() => renderMarkdown(content.value));
+const controller = new AbortController();
 
-const isMd = computed(() => Boolean(props.file && isMarkdownFile(props.file.path)));
-const isPdf = computed(() => Boolean(props.file && isPdfFile(props.file.path)));
-
-const downloadUrl = computed(() => {
-  if (!props.taskId || !props.file) return "#";
-  return taskFileUrl(props.taskId, props.file.path);
-});
-
-const renderedHtml = computed(() => (isMd.value ? renderMarkdown(content.value) : ""));
-
-watch(
-  () => [props.visible, props.taskId, props.file?.path] as const,
-  async ([open, taskId, filePath]) => {
-    if (!open || !taskId || !filePath) return;
-    viewMode.value = "rendered";
-    if (isPdfFile(filePath)) {
-      loading.value = false;
-      content.value = "";
-      return;
-    }
-    const activeUrl = taskFileUrl(taskId, filePath);
-    loading.value = true;
-    content.value = "正在读取文件…";
-    try {
-      const text = await agentOsApi.getTaskFileText(taskId, filePath);
-      if (downloadUrl.value === activeUrl) {
-        content.value = text;
-      }
-    } catch (error) {
-      if (downloadUrl.value === activeUrl) {
-        content.value = error instanceof Error ? error.message : String(error);
-      }
-    } finally {
-      if (downloadUrl.value === activeUrl) {
-        loading.value = false;
-      }
-    }
-  },
-  { immediate: true },
-);
-
-function close() {
-  emit("update:visible", false);
+async function read() {
+  if (isPdf) return;
+  loading.value = true;
+  error.value = "";
+  try {
+    content.value = await agentOsApi.getTaskFileText(
+      props.taskId,
+      props.file.path,
+      controller.signal,
+    );
+  } catch (reason) {
+    error.value = reason instanceof Error ? reason.message : "文件读取失败";
+  } finally {
+    loading.value = false;
+  }
 }
+
+onMounted(read);
+onUnmounted(() => controller.abort());
 </script>
 
 <template>
-  <el-dialog
-    :model-value="visible"
-    :title="file?.path || '文件预览'"
-    width="min(940px, calc(100vw - 48px))"
-    top="5vh"
-    destroy-on-close
-    @update:model-value="emit('update:visible', $event)"
+  <ElDialog
+    :model-value="true"
+    :title="file.path"
+    class="preview"
+    width="940px"
+    align-center
+    append-to-body
+    :show-close="false"
+    @close="$emit('close')"
   >
-    <div v-if="isMd" class="preview-toolbar">
-      <span class="preview-note">Markdown 文档预览</span>
-      <div class="mode-switch" role="tablist" aria-label="预览模式">
-        <button
-          type="button"
-          class="mode-btn"
-          :class="{ active: viewMode === 'rendered' }"
-          @click="viewMode = 'rendered'"
-        >
-          渲染视图
-        </button>
-        <button
-          type="button"
-          class="mode-btn"
-          :class="{ active: viewMode === 'raw' }"
-          @click="viewMode = 'raw'"
-        >
-          源码
-        </button>
-      </div>
+    <template #header>
+      <header>
+        <strong>{{ file.path }}</strong>
+        <span>{{ formatSize(file.size) }}</span>
+        <div v-if="isMd" class="switch">
+          <button :aria-pressed="!raw" @click="raw = false">预览</button>
+          <button :aria-pressed="raw" @click="raw = true">源码</button>
+        </div>
+      </header>
+    </template>
+    <iframe v-if="isPdf" :src="url" title="PDF 报告预览" />
+    <div v-else-if="loading" role="status">正在读取文件…</div>
+    <div v-else-if="error" role="alert">
+      {{ error }} <button class="btn" @click="read">重新读取</button>
     </div>
-
-    <div v-if="isPdf" class="pdf-wrap">
-      <iframe :src="downloadUrl" class="pdf-frame" title="PDF 报告预览" />
-    </div>
-
-    <!-- eslint-disable-next-line vue/no-v-html -->
-    <div
-      v-else-if="isMd && viewMode === 'rendered'"
-      id="preview-content"
-      v-loading="loading"
-      class="preview-rendered md-prose"
-      v-html="renderedHtml"
-    />
-
-    <pre
-      v-else
-      id="preview-content"
-      v-loading="loading"
-      class="preview-raw"
-    >{{ content }}</pre>
-
+    <div v-else-if="isMd && !raw" id="preview-content" class="md-prose" v-html="html" />
+    <pre v-else id="preview-content">{{ content }}</pre>
     <template #footer>
-      <div class="dialog-actions">
+      <footer>
         <a
-          id="preview-download"
-          class="el-button"
-          :href="downloadUrl"
+          class="icon-btn"
+          :href="url"
+          title="在新标签页打开"
+          aria-label="在新标签页打开"
           target="_blank"
           rel="noopener"
         >
-          新标签页打开
+          <TopRight />
         </a>
-        <el-button type="primary" @click="close">关闭预览</el-button>
-      </div>
+        <a id="preview-download" class="btn" :href="url" :download="file.path.split('/').pop()">
+          <Download />下载
+        </a>
+        <button class="btn primary" @click="$emit('close')">关闭预览</button>
+      </footer>
     </template>
-  </el-dialog>
+  </ElDialog>
 </template>
 
 <style scoped>
-.preview-toolbar {
+:global(.el-dialog.preview) {
+  padding: 0;
+  overflow: hidden;
+}
+:global(.preview .el-dialog__header),
+:global(.preview .el-dialog__footer) {
+  padding: 0;
+}
+header,
+footer,
+.switch {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
 }
-
-.preview-note {
-  font-size: 12px;
-  color: var(--agentos-muted);
+header,
+footer {
+  padding: 13px 21px;
+  gap: 12px;
 }
-
-.mode-switch {
-  display: inline-flex;
-  padding: 2px;
-  border-radius: 7px;
-  background: var(--agentos-surface);
-  border: 1px solid var(--agentos-line);
+header {
+  border-bottom: 1px solid var(--line);
 }
-
-.mode-btn {
-  border: 0;
-  background: transparent;
-  padding: 4px 10px;
-  border-radius: 5px;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 550;
-  color: var(--agentos-muted);
-  cursor: pointer;
-}
-
-.mode-btn.active {
-  background: #ffffff;
-  color: var(--agentos-ink);
-  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.08);
-}
-
-.preview-rendered {
-  min-height: 180px;
-  max-height: 66vh;
-  overflow-y: auto;
-  padding: 20px 24px;
-  background: #ffffff;
-  border: 1px solid var(--agentos-line);
-  border-radius: 10px;
-}
-
-.preview-raw {
-  margin: 0;
-  min-height: 180px;
-  max-height: 66vh;
-  overflow: auto;
-  white-space: pre-wrap;
+strong {
+  font-size: 15px;
   overflow-wrap: anywhere;
-  padding: 18px 20px;
-  background: var(--agentos-surface);
-  border: 1px solid var(--agentos-line);
-  border-radius: 10px;
-  font: 13px / 1.75 var(--font-mono);
-  color: var(--agentos-ink-2);
 }
-
-.pdf-wrap {
-  border: 1px solid var(--agentos-line);
-  border-radius: 10px;
-  overflow: hidden;
-  background: #525659;
+header span {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
 }
-
-.pdf-frame {
+.switch {
+  margin-left: auto;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--rail);
+}
+.switch button {
+  padding: 4px 11px;
+  border-radius: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.switch button[aria-pressed="true"] {
+  color: var(--accent);
+  background: white;
+  box-shadow: 0 1px 3px #12183320;
+}
+iframe,
+#preview-content {
   display: block;
   width: 100%;
-  height: 70vh;
+  height: min(70dvh, 800px);
+  overflow: auto;
   border: 0;
 }
-
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
+#preview-content {
+  padding: 32px 5%;
 }
-
-.dialog-actions a {
-  text-decoration: none;
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--rail);
+  font-size: 13px;
+}
+footer {
+  border-top: 1px solid var(--line);
+}
+footer button {
+  margin-left: auto;
+}
+[role="status"],
+[role="alert"] {
+  padding: 30px;
+}
+@media (max-width: 620px) {
+  header,
+  footer {
+    padding: 11px 12px;
+    gap: 7px;
+  }
+  header span {
+    display: none;
+  }
+  strong {
+    font-size: 13px;
+  }
+  #preview-content {
+    padding: 16px;
+  }
+  .switch button {
+    padding: 4px 8px;
+  }
+  iframe,
+  #preview-content {
+    height: max(110px, 100dvh - 195px);
+  }
 }
 </style>

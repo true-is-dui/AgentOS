@@ -92,9 +92,9 @@ export const agentOsApi = {
     });
   },
 
-  async getTaskFileText(taskId: string, filePath: string): Promise<string> {
+  async getTaskFileText(taskId: string, filePath: string, signal: AbortSignal): Promise<string> {
     const response = await fetch(taskFileUrl(taskId, filePath), {
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
     });
     if (!response.ok) {
       throw new Error(`文件读取失败（${response.status}）`);

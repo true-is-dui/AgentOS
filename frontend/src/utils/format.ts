@@ -1,4 +1,4 @@
-import type { MessageRole, TaskEvent, TaskMessage, TaskOperation, TaskStatus } from "@/types/api";
+import type { TaskEvent, TaskMessage, TaskOperation, TaskStatus } from "@/types/api";
 
 export const STATUS_NAMES: Record<TaskStatus, string> = {
   running: "运行中",
@@ -9,26 +9,6 @@ export const STATUS_NAMES: Record<TaskStatus, string> = {
   failed: "执行失败",
 };
 
-export const STATUS_DESCRIPTIONS: Record<TaskStatus, string> = {
-  running: "正在执行中，可随时追加要求或在安全边界暂停",
-  stopping: "已收到停止请求，当前步骤完成并写入检查点后暂停",
-  stopped: "已在安全边界暂停并保存检查点，点击继续即可无损恢复",
-  waiting: "检测到关键范围歧义，等待你的决策后继续执行",
-  completed: "任务已完成，可在右侧预览或下载最终报告",
-  failed: "执行出现异常，可补充要求后重试继续",
-};
-
-export type ElTagType = "primary" | "success" | "warning" | "info" | "danger";
-
-export const STATUS_TAG_TYPES: Record<TaskStatus, ElTagType> = {
-  running: "primary",
-  stopping: "warning",
-  stopped: "info",
-  waiting: "warning",
-  completed: "success",
-  failed: "danger",
-};
-
 export const TOOL_LABELS: Record<string, string> = {
   list_files: "列出文件",
   search_files: "检索文本",
@@ -36,7 +16,7 @@ export const TOOL_LABELS: Record<string, string> = {
   move_file: "移动文件",
   write_file: "写入文件",
   render_pdf: "渲染 PDF",
-  ask_user: "确认执行范围",
+  ask_user: "提问",
 };
 
 export const OPERATION_STATUS_LABELS: Record<string, string> = {
@@ -48,11 +28,11 @@ export const OPERATION_STATUS_LABELS: Record<string, string> = {
 export const EVENT_NAMES: Record<string, string> = {
   created: "创建任务",
   status: "状态变更",
-  stop_requested: "请求安全停止",
+  stop_requested: "请求停止",
   steer_received: "收到追加要求",
-  steer_applied: "追加要求已注入",
+  steer_applied: "追加要求已生效",
   ask_user: "发起范围确认",
-  answer: "收到用户决策",
+  answer: "收到回答",
   model_started: "开始模型推理",
   model_cancelled: "已取消等待模型响应",
   question_repair: "正在将文字提问转换为确认选项",
@@ -81,15 +61,6 @@ export const CONTROL_EVENT_KINDS = new Set([
   "service_recovered",
 ]);
 
-export const ROLE_NAMES: Record<MessageRole, string> = {
-  user: "你",
-  human: "你",
-  assistant: "Agent",
-  ai: "Agent",
-  tool: "工具结果",
-  system: "系统",
-};
-
 const TEXT_EXTENSIONS = new Set([
   "md",
   "txt",
@@ -107,16 +78,25 @@ const TEXT_EXTENSIONS = new Set([
   "cfg",
 ]);
 
+const clock = new Intl.DateTimeFormat("zh-CN", {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+});
+const dateTime = new Intl.DateTimeFormat("zh-CN", {
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
 export function formatTime(value: string | null | undefined, withDate = false): string {
   if (!value) return "—";
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
-  return new Intl.DateTimeFormat(
-    "zh-CN",
-    withDate
-      ? { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }
-      : { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false },
-  ).format(parsed);
+  return (withDate ? dateTime : clock).format(parsed);
 }
 
 export function formatSize(size: number): string {
@@ -128,9 +108,7 @@ export function formatSize(size: number): string {
 export function formatMessageContent(content: TaskMessage["content"]): string {
   if (typeof content === "string") return content;
   if (Array.isArray(content)) {
-    return content
-      .map((part) => (typeof part === "string" ? part : part.text ?? ""))
-      .join("\n");
+    return content.map((part) => (typeof part === "string" ? part : (part.text ?? ""))).join("\n");
   }
   return content == null ? "" : JSON.stringify(content, null, 2);
 }
@@ -192,17 +170,18 @@ export function formatEventSummary(event: TaskEvent): string {
   const d = event.data ?? {};
   switch (event.kind) {
     case "status": {
-      const s = typeof d.status === "string" ? (STATUS_NAMES[d.status as TaskStatus] ?? d.status) : "";
+      const s =
+        typeof d.status === "string" ? (STATUS_NAMES[d.status as TaskStatus] ?? d.status) : "";
       return s ? `切换为「${s}」` : "状态变更";
     }
     case "steer_received":
       return typeof d.text === "string" ? d.text : "收到追加要求";
     case "steer_applied":
-      return "新要求已在下一次决策前注入上下文";
+      return "已将新要求加入模型上下文";
     case "model_cancelled":
       return "继续时从检查点重新请求模型";
     case "answer":
-      return typeof d.answer === "string" ? d.answer : "已提交用户决策";
+      return typeof d.answer === "string" ? d.answer : "已提交回答";
     case "tool_skipped": {
       const name = typeof d.name === "string" ? (TOOL_LABELS[d.name] ?? d.name) : "工具";
       if (d.reason === "write_order") return name + "（本轮仅执行第一项文件修改）";
@@ -229,9 +208,9 @@ export function formatEventSummary(event: TaskEvent): string {
       return `${sec}${tools}`.trim() || "模型输出完成";
     }
     case "stop_requested":
-      return "将在最近安全边界暂停并保留检查点";
+      return "等待当前操作结束";
     case "service_recovered":
-      return "进程重启后已安全置为可继续状态";
+      return "服务已重启，可以继续运行";
     default:
       return "";
   }
@@ -251,14 +230,14 @@ export function describeActiveWork(status: TaskStatus, events: TaskEvent[]): str
         ev.data?.args && typeof ev.data.args === "object"
           ? formatToolTarget(name, ev.data.args as Record<string, unknown>)
           : "";
-      return target ? `正在执行 · ${label} ${target}` : `正在执行 · ${label}`;
+      return target ? `正在${label} ${target}` : `正在${label}`;
     }
     if (ev.kind === "model_started") {
-      return "模型正在思考并规划下一步…";
+      return "正在请求模型…";
     }
     if (ev.kind === "tool_finished" || ev.kind === "model_finished") {
-      return "正在准备下一步执行…";
+      return "准备下一步…";
     }
   }
-  return "任务已启动，正在等待 Agent 响应…";
+  return "正在启动任务…";
 }

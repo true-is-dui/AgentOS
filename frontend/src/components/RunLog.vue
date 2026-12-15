@@ -1,0 +1,172 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import type { TaskDetail } from "@/types/api";
+import {
+  CONTROL_EVENT_KINDS,
+  EVENT_NAMES,
+  OPERATION_STATUS_LABELS,
+  TOOL_LABELS,
+  formatEventSummary,
+  formatOperationTarget,
+  formatTime,
+  shortId,
+} from "@/utils/format";
+
+const props = defineProps<{ task: TaskDetail }>();
+const all = ref(false);
+const events = computed(() =>
+  props.task.events.filter((event) => all.value || CONTROL_EVENT_KINDS.has(event.kind)).reverse(),
+);
+const reused = computed(
+  () =>
+    new Set(
+      props.task.events
+        .filter((event) => ["operation_recovered", "operation_reused"].includes(event.kind))
+        .map((event) => event.data.call_id),
+    ),
+);
+</script>
+
+<template>
+  <section class="log">
+    <dl id="metrics">
+      <template v-if="!task.provider">
+        <dt>模型</dt>
+        <dd>未记录</dd>
+      </template>
+      <dt>模型调用</dt>
+      <dd>{{ task.metrics.model_calls }} 次</dd>
+      <dt>模型耗时</dt>
+      <dd>{{ task.metrics.model_seconds.toFixed(1) }} 秒</dd>
+      <dt>输入 Token</dt>
+      <dd>{{ task.metrics.input_tokens.toLocaleString("zh-CN") }}</dd>
+      <dt>输出 Token</dt>
+      <dd>{{ task.metrics.output_tokens.toLocaleString("zh-CN") }}</dd>
+      <template v-if="task.checkpoint_id">
+        <dt>检查点</dt>
+        <dd :title="task.checkpoint_id">{{ shortId(task.checkpoint_id, 12) }}</dd>
+      </template>
+    </dl>
+    <h3>
+      文件操作 <span>{{ task.operations.length }}</span>
+    </h3>
+    <p v-if="!task.operations.length">尚未修改文件</p>
+    <div v-for="op in task.operations" :key="op.call_id" class="op">
+      <strong>
+        {{ TOOL_LABELS[op.name] ?? op.name }}
+        <span>{{
+          reused.has(op.call_id) ? "已复用" : (OPERATION_STATUS_LABELS[op.status] ?? op.status)
+        }}</span>
+      </strong>
+      <p>{{ formatOperationTarget(op) }}</p>
+    </div>
+    <h3>
+      {{ all ? "全部事件" : "关键事件" }}
+      <button :aria-pressed="all" @click="all = !all">
+        {{ all ? "只看关键事件" : "全部事件 (" + task.events.length + ")" }}
+      </button>
+    </h3>
+    <div id="event-list">
+      <details v-for="event in events" :key="event.id">
+        <summary>
+          <strong>
+            {{ EVENT_NAMES[event.kind] ?? event.kind }}
+            <time>{{ formatTime(event.created_at) }}</time>
+          </strong>
+          <p>{{ formatEventSummary(event) }}</p>
+        </summary>
+        <pre>{{ JSON.stringify(event.data, null, 2) }}</pre>
+      </details>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.log {
+  overflow: auto;
+  padding: 22px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+dl {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: 1fr auto;
+}
+dt,
+span,
+time,
+p {
+  color: var(--muted);
+  font-weight: 400;
+}
+time,
+span {
+  font-size: 12px;
+  flex: none;
+}
+dd {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+h3,
+strong {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+h3 {
+  font-size: 14px;
+  margin: 22px 0 11px;
+  border-top: 1px solid var(--line);
+  padding-top: 19px;
+}
+strong {
+  font-weight: 550;
+}
+.op {
+  margin: 10px 0;
+}
+button {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+}
+details {
+  position: relative;
+  border-left: 1px solid var(--line);
+  padding: 0 0 16px 15px;
+  margin-left: 3px;
+}
+details:last-child {
+  border-color: transparent;
+}
+summary::before {
+  position: absolute;
+  left: -4px;
+  top: 6px;
+  width: 7px;
+  height: 7px;
+  background: #b2b8ca;
+  content: "";
+  border-radius: 50%;
+}
+summary:hover,
+details[open] summary {
+  color: var(--accent);
+}
+details[open] summary::before {
+  background: var(--accent);
+}
+pre {
+  white-space: pre-wrap;
+  font-size: 12px;
+  background: var(--rail);
+  border-radius: 7px;
+  padding: 10px;
+  margin-top: 7px;
+  max-height: 290px;
+  overflow: auto;
+}
+</style>

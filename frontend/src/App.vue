@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
-import CreateTaskDialog from "@/components/CreateTaskDialog.vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { ElConfigProvider, ElDialog, ElDrawer } from "element-plus";
+import zhCn from "element-plus/es/locale/lang/zh-cn";
+import { Close, Loading } from "@element-plus/icons-vue";
+import TaskForm from "@/components/TaskForm.vue";
 import EmptyWorkspace from "@/components/EmptyWorkspace.vue";
 import FilePreviewDialog from "@/components/FilePreviewDialog.vue";
 import TaskInspector from "@/components/TaskInspector.vue";
@@ -12,6 +15,8 @@ import type { ModelChoice, WorkspaceFile } from "@/types/api";
 
 const {
   config,
+  configError,
+  loadConfig,
   tasks,
   selectedId,
   currentTask,
@@ -19,8 +24,6 @@ const {
   connected,
   interrupted,
   loading,
-  configError,
-  loadConfig,
   busy,
   errorMessage,
   clearError,
@@ -32,204 +35,279 @@ const {
   submitAnswer,
 } = useAgentOs();
 
-const createDialogVisible = ref(false);
-const createError = ref<string | null>(null);
-const previewVisible = ref(false);
-const previewFile = ref<WorkspaceFile | null>(null);
-const inspectorOpen = ref(window.innerWidth > 900);
+const sidebar = ref<InstanceType<typeof TaskSidebar>>();
+const form = ref<InstanceType<typeof TaskForm>>();
+const createOpen = ref(false);
+const goalDraft = ref("");
+const modelDraft = ref<string>();
+const preview = ref<WorkspaceFile | null>(null);
+const drawer = ref<"tasks" | "files" | null>(null);
+const small = window.matchMedia("(max-width: 820px)");
+const compact = window.matchMedia("(max-width: 1100px)");
+const mobile = ref(small.matches);
+const narrow = ref(compact.matches);
+const hideSidebar = ref(false);
+const hideInspector = ref(false);
+const showSidebar = computed(() => !mobile.value && !hideSidebar.value);
+const showInspector = computed(() => !narrow.value && !hideInspector.value);
+const empty = computed(() => !loading.value && !selectedId.value);
+
+function updateLayout() {
+  mobile.value = small.matches;
+  narrow.value = compact.matches;
+  drawer.value = null;
+}
+
+function navigate() {
+  if (mobile.value) drawer.value = "tasks";
+  else hideSidebar.value = false;
+}
+
+function openCreate() {
+  drawer.value = null;
+  clearError();
+  if (empty.value) {
+    if (!goalDraft.value) goalDraft.value = config.value?.demo_prompt ?? "";
+    form.value?.focus();
+  } else createOpen.value = true;
+}
+
+async function submitGoal(goal: string, model: ModelChoice) {
+  if (await createTask(goal, model)) {
+    createOpen.value = false;
+    goalDraft.value = "";
+    modelDraft.value = undefined;
+    sidebar.value?.clearFilter();
+  }
+}
+
+function chooseTask(id: string) {
+  drawer.value = null;
+  selectTask(id);
+}
+
+function handleShortcut(event: KeyboardEvent) {
+  if (event.isComposing || createOpen.value || preview.value) return;
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    navigate();
+    nextTick(() => sidebar.value?.focusSearch());
+  }
+}
+
 watch(selectedId, () => {
-  previewVisible.value = false;
-  previewFile.value = null;
+  preview.value = null;
 });
 
-function openCreateDialog() {
-  createError.value = null;
-  clearError();
-  createDialogVisible.value = true;
-}
-
-async function handleCreateSubmit(goal: string, selection: ModelChoice) {
-  createError.value = null;
-  const created = await createTask(goal, selection);
-  if (created) {
-    createDialogVisible.value = false;
-  } else {
-    createError.value = errorMessage.value;
-    clearError();
-  }
-}
-
-async function handleQuickRun(goal: string) {
-  if (config.value) {
-    const { provider, model } = config.value;
-    await createTask(goal, { provider, model });
-  }
-}
-
-function openFilePreview(file: WorkspaceFile) {
-  previewFile.value = file;
-  previewVisible.value = true;
-}
-
-function handleValidationError(message: string) {
-  errorMessage.value = message;
-}
+onMounted(() => {
+  small.addEventListener("change", updateLayout);
+  compact.addEventListener("change", updateLayout);
+  window.addEventListener("keydown", handleShortcut);
+});
+onUnmounted(() => {
+  small.removeEventListener("change", updateLayout);
+  compact.removeEventListener("change", updateLayout);
+  window.removeEventListener("keydown", handleShortcut);
+});
 </script>
 
 <template>
-  <div class="app-shell">
-    <aside class="desktop-sidebar" aria-label="任务导航">
-      <TaskSidebar
-        :tasks="tasks"
-        :selected-id="selectedId"
-        :connected="connected"
-        :config="config"
-        @create="openCreateDialog"
-        @select="selectTask"
-      />
-    </aside>
+  <ElConfigProvider :locale="zhCn">
+    <div class="app-shell">
+      <aside v-if="showSidebar" class="navigation" aria-label="任务导航">
+        <TaskSidebar
+          ref="sidebar"
+          v-bind="{ tasks, selectedId, connected, interrupted }"
+          :drawer="false"
+          @create="openCreate"
+          @select="chooseTask"
+          @close="hideSidebar = true"
+        />
+      </aside>
+      <main id="main-content">
+        <WorkspaceTopbar
+          v-if="!empty || !showSidebar"
+          :task="currentTask"
+          :busy="busy"
+          :show-navigation="!showSidebar"
+          :show-inspector="!showInspector"
+          @navigate="navigate"
+          @create="openCreate"
+          @inspect="narrow ? (drawer = 'files') : (hideInspector = false)"
+          @stop="stopCurrentTask"
+          @continue="continueCurrentTask"
+        />
 
-    <div class="main-column">
-      <WorkspaceTopbar
-        :task="currentTask"
-        :busy="busy"
-        :inspector-open="inspectorOpen"
-        @toggle-inspector="inspectorOpen = !inspectorOpen"
-        @stop="stopCurrentTask"
-        @continue="continueCurrentTask"
-      />
-
-      <el-alert
-        v-if="interrupted"
-        id="connection-banner"
-        class="top-banner"
-        type="warning"
-        title="连接中断，正在重连…"
-        :closable="false"
-      />
-      <el-alert
-        v-if="errorMessage"
-        id="error-banner"
-        class="top-banner"
-        type="error"
-        :title="errorMessage"
-        close-text="关闭"
-        @close="clearError"
-      />
-
-      <div v-if="configError" role="alert">
-        无法读取模型配置
-        <button type="button" @click="loadConfig">重新加载</button>
-      </div>
-      <main id="main-content" class="main-body">
-        <div v-if="loading || (!currentTask && selectedId)" class="empty-scroll" role="status">正在加载任务…</div>
-        <div v-else-if="!currentTask" class="empty-scroll">
-          <EmptyWorkspace
-            :demo-prompt="config?.demo_prompt ?? ''"
-            :configured="config?.configured ?? false"
-            :busy="busy"
-            @create="openCreateDialog"
-            @quick-run="handleQuickRun"
-          />
+        <div v-if="interrupted" id="connection-banner" class="banner" role="status">
+          <Loading class="spin" />连接中断，正在重连…
         </div>
+        <div v-if="configError" class="banner" role="alert">
+          无法读取模型配置 <button @click="loadConfig">重新加载</button>
+        </div>
+        <div
+          v-if="errorMessage && !createOpen && !empty"
+          id="error-banner"
+          class="banner error"
+          role="alert"
+        >
+          {{ errorMessage }}
+          <button class="icon-btn" aria-label="关闭提示" @click="clearError">
+            <Close />
+          </button>
+        </div>
+
+        <EmptyWorkspace v-if="empty && !createOpen">
+          <TaskForm
+            ref="form"
+            v-model="goalDraft"
+            v-model:selection="modelDraft"
+            inline
+            :config="config"
+            :busy="busy"
+            :error="errorMessage"
+            @submit="submitGoal"
+          />
+        </EmptyWorkspace>
         <TaskWorkspace
-          v-else
+          v-else-if="currentTask"
           :key="currentTask.id"
           :task="currentTask"
           :streaming-text="streamingText"
           :busy="busy"
           :on-steer="submitSteer"
           @answer="submitAnswer($event.interruptId, $event.answer)"
-          @validation-error="handleValidationError"
+          @preview="preview = $event"
         />
+        <div v-else class="loading" role="status"><Loading class="spin" />正在加载任务…</div>
       </main>
+
+      <div v-if="selectedId && showInspector" class="workspace">
+        <TaskInspector
+          v-if="currentTask"
+          :key="currentTask.id"
+          :task="currentTask"
+          @preview="preview = $event"
+          @close="hideInspector = true"
+        />
+      </div>
     </div>
 
-    <div v-if="currentTask && inspectorOpen" class="desktop-inspector">
-      <TaskInspector
-        :task-id="selectedId"
-        :task="currentTask"
-        @preview="openFilePreview"
-        @close="inspectorOpen = false"
+    <ElDrawer
+      v-if="mobile"
+      title="任务列表"
+      direction="ltr"
+      size="min(310px, 88vw)"
+      :model-value="drawer === 'tasks'"
+      :with-header="false"
+      @update:model-value="drawer = null"
+    >
+      <TaskSidebar
+        ref="sidebar"
+        v-bind="{ tasks, selectedId, connected, interrupted }"
+        drawer
+        @create="openCreate"
+        @select="chooseTask"
+        @close="drawer = null"
       />
-    </div>
-  </div>
+    </ElDrawer>
+    <ElDrawer
+      v-if="currentTask && narrow"
+      title="工作区"
+      size="min(360px, 94vw)"
+      :model-value="drawer === 'files'"
+      :with-header="false"
+      @update:model-value="drawer = null"
+    >
+      <TaskInspector
+        :key="currentTask.id"
+        :task="currentTask"
+        @preview="preview = $event"
+        @close="drawer = null"
+      />
+    </ElDrawer>
 
-  <CreateTaskDialog
-    v-model:visible="createDialogVisible"
-    :demo-prompt="config?.demo_prompt ?? ''"
-    :choices="config?.choices ?? []"
-    :busy="busy"
-    :error="createError"
-    @submit="handleCreateSubmit"
-  />
-
-  <FilePreviewDialog
-    v-model:visible="previewVisible"
-    :task-id="selectedId"
-    :file="previewFile"
-  />
+    <ElDialog
+      v-model="createOpen"
+      title="新建任务"
+      width="620px"
+      align-center
+      destroy-on-close
+      :close-on-click-modal="false"
+      :show-close="!busy"
+      :close-on-press-escape="!busy"
+      @opened="form?.focus()"
+      @close="clearError"
+    >
+      <TaskForm
+        ref="form"
+        v-model="goalDraft"
+        v-model:selection="modelDraft"
+        :config="config"
+        :busy="busy"
+        :error="errorMessage"
+        @submit="submitGoal"
+      />
+    </ElDialog>
+    <FilePreviewDialog
+      v-if="currentTask && preview"
+      :task-id="currentTask.id"
+      :file="preview"
+      @close="preview = null"
+    />
+  </ElConfigProvider>
 </template>
 
 <style scoped>
 .app-shell {
   display: flex;
-  height: 100vh;
-  overflow: hidden;
-  background: var(--agentos-bg);
-}
-
-.desktop-sidebar {
-  width: 264px;
-  flex: 0 0 264px;
-  border-right: 1px solid var(--agentos-line);
-  height: 100%;
+  height: 100dvh;
   overflow: hidden;
 }
-
-.main-column {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  background: var(--agentos-bg);
-}
-
-.top-banner {
+.navigation {
+  width: clamp(236px, 18.6vw, 288px);
   flex: none;
-  border-radius: 0;
+  border-right: 1px solid var(--line);
 }
-
-.main-body {
-  flex: 1 1 auto;
-  min-height: 0;
+.workspace {
+  width: clamp(296px, 23vw, 365px);
+  flex: none;
+  border-left: 1px solid var(--line);
+}
+main {
+  min-width: 0;
+  flex: 1;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 }
-
-.empty-scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 24px 32px 36px;
+.banner,
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
 }
-
-.desktop-inspector {
-  width: 348px;
-  flex: 0 0 348px;
-  height: 100%;
-  overflow: hidden;
-  border-left: 1px solid var(--agentos-line);
-  background: var(--agentos-panel);
+.loading {
+  margin: auto;
+  color: var(--muted);
+  animation: appear 0.14s 0.12s backwards;
 }
-
-@media (max-width: 900px) {
-  .app-shell { flex-direction: column; }
-  .desktop-sidebar { width: 100%; height: 156px; flex: 0 0 156px; border-right: 0; }
-  .main-column { min-height: 0; width: 100%; }
-  .desktop-inspector { position: fixed; right: 0; top: 0; z-index: 30; width: min(348px, 100vw); }
-  .empty-scroll { padding: 16px; }
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+.banner {
+  color: #845408;
+  background: #fff7e8;
+  padding: 7px 15px;
+  font-size: 13px;
+}
+.banner button {
+  text-decoration: underline;
+}
+.banner.error {
+  color: var(--danger);
+  background: #fff3f3;
+  overflow-wrap: anywhere;
 }
 </style>

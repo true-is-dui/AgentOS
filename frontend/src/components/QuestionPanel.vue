@@ -1,233 +1,147 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref } from "vue";
+import { ElInput } from "element-plus";
+import { Check } from "@element-plus/icons-vue";
 import type { TaskQuestion } from "@/types/api";
 
-const props = defineProps<{
-  question: TaskQuestion;
-  busy: boolean;
-}>();
+const props = defineProps<{ question: TaskQuestion; busy: boolean }>();
+const emit = defineEmits<{ submit: [payload: { interruptId: string; answer: string }] }>();
+const selected = ref(props.question.recommended);
+const custom = ref("");
+const answer = computed(() => selected.value || custom.value.trim());
 
-const emit = defineEmits<{
-  submit: [payload: { interruptId: string; answer: string }];
-  validationError: [message: string];
-}>();
-
-const selectedOption = ref("");
-const customAnswer = ref("");
-
-watch(
-  () => props.question.interrupt_id,
-  () => {
-    selectedOption.value = props.question.recommended || props.question.options[0] || "";
-    customAnswer.value = "";
-  },
-  { immediate: true },
-);
-
-function handleSubmit() {
-  const answer = customAnswer.value.trim() || selectedOption.value;
-  if (!answer) {
-    emit("validationError", "请选择候选方案，或输入自己的决定。");
-    return;
-  }
-  emit("submit", { interruptId: props.question.interrupt_id, answer });
-}
-
-function handleKeydown(event: Event | KeyboardEvent) {
-  if (event instanceof KeyboardEvent && event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-    event.preventDefault();
-    handleSubmit();
-  }
+function confirmAnswer() {
+  if (!answer.value || props.busy) return;
+  emit("submit", { interruptId: props.question.interrupt_id, answer: answer.value });
 }
 </script>
 
 <template>
-  <section id="question-panel" class="question-card" aria-labelledby="question-title">
-    <div class="question-head">
-      <div class="question-title-wrap">
-        <span class="question-dot" aria-hidden="true" />
-        <h2 id="question-title">需要你确认执行范围</h2>
-      </div>
-      <span class="question-badge">执行已暂停 · 等待回答</span>
-    </div>
-
-    <p id="question-text" class="question-text">{{ question.question }}</p>
-
-    <div class="option-list" role="radiogroup" aria-labelledby="question-title">
-      <label
-        v-for="option in question.options"
-        :key="option"
-        class="option-row"
-        :class="{ checked: selectedOption === option && !customAnswer.trim() }"
-      >
-        <input
-          v-model="selectedOption"
-          type="radio"
-          name="ask-user-option"
-          :value="option"
-          class="option-radio"
-          @change="customAnswer = ''"
-        />
-        <span class="option-copy">{{ option }}</span>
-        <span v-if="option === question.recommended" class="recommended-pill">推荐</span>
+  <form
+    id="question-panel"
+    @submit.prevent="confirmAnswer"
+    @keydown.ctrl.enter.prevent="confirmAnswer"
+    @keydown.meta.enter.prevent="confirmAnswer"
+  >
+    <h2 id="question-text">{{ question.question }}</h2>
+    <div class="options" role="radiogroup" aria-labelledby="question-text">
+      <label v-for="option in question.options" :key="option">
+        <input v-model="selected" type="radio" name="answer" :value="option" :disabled="busy" />
+        <span>{{ option }}</span>
+        <span v-if="option === question.recommended" class="recommended">推荐</span>
       </label>
+      <div class="custom" :class="{ selected: !selected }">
+        <input
+          v-model="selected"
+          type="radio"
+          name="answer"
+          value=""
+          aria-label="使用自定义回答"
+          :disabled="busy"
+        />
+        <ElInput
+          id="custom-answer"
+          v-model="custom"
+          type="textarea"
+          aria-label="自定义回答"
+          :autosize="{ minRows: 1, maxRows: 6 }"
+          :disabled="busy"
+          :maxlength="12000"
+          resize="none"
+          placeholder="或输入自己的回答…"
+          @focus="selected = ''"
+          @input="selected = ''"
+        />
+      </div>
     </div>
-
-    <div class="custom-box">
-      <label for="custom-answer" class="custom-label">或输入自定义决定</label>
-      <el-input
-        id="custom-answer"
-        v-model="customAnswer"
-        type="textarea"
-        :rows="2"
-        :maxlength="8000"
-        resize="none"
-        placeholder="填写自定义清理范围或执行要求（Ctrl/⌘ + Enter 提交）"
-        @keydown="handleKeydown"
-      />
-    </div>
-
-    <div class="question-actions">
-      <span class="question-tip">提交后将从当前检查点继续执行</span>
-      <el-button
-        id="answer-submit"
-        type="primary"
-        :disabled="busy"
-        :loading="busy"
-        @click="handleSubmit"
-      >
-        确认并继续
-      </el-button>
-    </div>
-  </section>
+    <button id="answer-submit" type="submit" class="btn primary" :disabled="!answer || busy">
+      <Check />确认并继续
+    </button>
+  </form>
 </template>
 
 <style scoped>
-.question-card {
-  border: 1px solid var(--agentos-waiting-border);
-  border-radius: 12px;
-  background: var(--agentos-waiting-soft);
-  padding: 18px 20px;
-  box-shadow: 0 6px 20px rgba(180, 83, 9, 0.08);
+form {
+  margin-top: 10px;
+  padding: 19px 20px;
+  border: 1px solid #d9dae7;
+  border-radius: 14px;
+  box-shadow: 0 3px 12px #2c275007;
 }
-
-.question-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-
-.question-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.question-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #d97706;
-}
-
-.question-head h2 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 650;
-  color: #78350f;
-}
-
-.question-badge {
-  font-size: 11.5px;
-  font-weight: 550;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.question-text {
-  margin: 0 0 14px;
-  font-size: 14.5px;
-  line-height: 1.7;
-  color: var(--agentos-ink);
+h2 {
+  font-size: 16px;
+  line-height: 1.65;
+  font-weight: 600;
   white-space: pre-wrap;
 }
-
-.option-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 14px;
+.options {
+  display: grid;
+  gap: 5px;
+  margin: 14px 0 16px;
 }
-
-.option-row {
+label,
+.custom {
+  border: 1px solid transparent;
+  border-radius: 8px;
   display: flex;
   align-items: flex-start;
+  padding: 10px 12px;
   gap: 10px;
-  padding: 10px 13px;
-  border: 1px solid #ead4aa;
-  border-radius: 9px;
-  background: #ffffff;
+  font-size: 14px;
   cursor: pointer;
-  transition: border-color 0.14s ease, background-color 0.14s ease;
+  line-height: 22px;
 }
-
-.option-row:hover {
-  border-color: var(--agentos-accent);
+label:hover {
+  background: var(--rail);
 }
-
-.option-row.checked {
-  border-color: var(--agentos-accent);
-  background: var(--agentos-accent-soft);
+input {
+  cursor: pointer;
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+  margin: 3px 0;
+  flex: none;
 }
-
-.option-radio {
-  margin: 3px 0 0;
-  accent-color: var(--agentos-accent);
-  flex-shrink: 0;
+label:has(input:checked),
+.custom.selected {
+  background: #f3f2ff;
+  border-color: #c6c2f8;
 }
-
-.option-copy {
-  flex: 1;
-  font-size: 13.5px;
-  line-height: 1.55;
-  color: var(--agentos-ink);
-}
-
-.recommended-pill {
-  flex-shrink: 0;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.custom-box {
-  margin-bottom: 14px;
-}
-
-.custom-label {
-  display: block;
-  margin-bottom: 6px;
+.recommended {
+  margin-left: auto;
+  color: var(--accent);
   font-size: 12px;
-  font-weight: 550;
-  color: #78350f;
+  white-space: nowrap;
 }
-
-.question-actions {
+.custom {
+  border-color: var(--line);
+}
+.custom:focus-within {
+  box-shadow: var(--ring);
+  border-color: var(--accent);
+}
+.custom :deep(.el-textarea__inner) {
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+  line-height: 22px;
+}
+button {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  margin-left: auto;
 }
-
-.question-tip {
-  font-size: 12px;
-  color: #92400e;
+@media (max-width: 620px) {
+  form {
+    padding: 14px;
+    margin-left: -29px;
+  }
+  label,
+  .custom {
+    padding: 9px;
+    gap: 7px;
+  }
+  button {
+    width: 100%;
+  }
 }
 </style>

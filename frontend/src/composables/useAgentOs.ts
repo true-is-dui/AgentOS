@@ -22,11 +22,12 @@ export function useAgentOs() {
   const streamingText = ref("");
   const listConnection = ref<Connection>("connecting");
   const taskConnection = ref<Connection>("connecting");
-  const connected = computed(() =>
-    listConnection.value === "online" && (!selectedId.value || taskConnection.value === "online"),
+  const connected = computed(
+    () =>
+      listConnection.value === "online" && (!selectedId.value || taskConnection.value === "online"),
   );
-  const interrupted = computed(() =>
-    listConnection.value === "interrupted" || taskConnection.value === "interrupted",
+  const interrupted = computed(
+    () => listConnection.value === "interrupted" || taskConnection.value === "interrupted",
   );
   const loading = ref(true);
   const busy = ref(false);
@@ -47,7 +48,7 @@ export function useAgentOs() {
   }
 
   function selectTask(taskId: string | null) {
-    if (selectedId.value === taskId && taskSource) return;
+    if (selectedId.value === taskId && (taskSource || taskId === null)) return;
     closeTaskStream();
     errorMessage.value = null;
     selectedId.value = taskId;
@@ -155,9 +156,7 @@ export function useAgentOs() {
   function submitAnswer(interruptId: string, answer: string) {
     const id = currentTask.value?.id;
     if (id) {
-      return runMutation(() =>
-        agentOsApi.answerTask(id, { interrupt_id: interruptId, answer }),
-      );
+      return runMutation(() => agentOsApi.answerTask(id, { interrupt_id: interruptId, answer }));
     }
   }
 
@@ -176,9 +175,24 @@ export function useAgentOs() {
   });
 
   return {
-    config, configError, loadConfig,
-    tasks, selectedId, currentTask, streamingText, connected, interrupted, loading,
-    busy, errorMessage, clearError, selectTask, createTask,
-    stopCurrentTask, continueCurrentTask, submitSteer, submitAnswer,
+    config,
+    configError,
+    loadConfig,
+    tasks,
+    selectedId,
+    currentTask,
+    streamingText,
+    connected,
+    interrupted,
+    loading,
+    busy,
+    errorMessage,
+    clearError,
+    selectTask,
+    createTask,
+    stopCurrentTask,
+    continueCurrentTask,
+    submitSteer,
+    submitAnswer,
   };
 }
