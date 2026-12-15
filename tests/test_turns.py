@@ -146,3 +146,41 @@ def test_single_turn_migration_is_repeatable(tmp_path):
             assert store.metrics("old", 1)["input_tokens"] == 1
         finally:
             store.close()
+
+
+async def test_delete_session_excludes_active_and_recovers_cleanup(tmp_path, monkeypatch):
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    async def slow(messages):
+        entered.set()
+        await release.wait()
+        return AIMessage(content="完成")
+
+    model = ScriptedModel(responses=[slow, AIMessage(content="保留")])
+    async with service_at(tmp_path, model) as service:
+        task_id = (await service.create("待删除"))["id"]
+        await asyncio.wait_for(entered.wait(), 5)
+        with pytest.raises(Conflict):
+            await service.delete_task(task_id)
+        release.set()
+        await settled(service, task_id)
+        keep = (await service.create("保留"))["id"]
+        original = await settled(service, keep)
+        stream = service.stream_task(task_id)
+        await anext(stream)
+
+        async def unavailable(thread_id):
+            raise OSError("模拟中断")
+
+        monkeypatch.setattr(service.checkpointer, "adelete_thread", unavailable)
+        assert not await service.delete_task(task_id)
+        assert await anext(stream, None) is None
+        assert service.store.pending_deletions() == [task_id]
+        with pytest.raises(KeyError):
+            await service.detail(task_id)
+    async with service_at(tmp_path, model) as service:
+        assert not service.store.pending_deletions()
+        assert not (tmp_path / "workspaces" / task_id).exists()
+        assert await service.checkpointer.aget_tuple(service.config(task_id)) is None
+        assert await service.detail(keep) == original

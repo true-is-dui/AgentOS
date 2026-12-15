@@ -77,6 +77,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      summary: Delete Task
+      description: 删除会话及其全部轮次、检查点和工作区。
+      operationId: delete_task_api_tasks__task_id__delete
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Task Id
+      - name: turn_no
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Turn No
+      responses:
+        '204':
+          description: Successful Response
+        '202':
+          description: 会话已移除，剩余清理将在重启时重试
+        '409':
+          description: 会话仍在运行或轮次已变化
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/tasks/{task_id}/stream:
     get:
       summary: Stream Task

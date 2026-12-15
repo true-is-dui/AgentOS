@@ -32,6 +32,7 @@ class Store:
                 id TEXT PRIMARY KEY, task_id TEXT NOT NULL, text TEXT NOT NULL,
                 received_at TEXT NOT NULL, applied_at TEXT
             );
+            CREATE TABLE IF NOT EXISTS pending_deletions (task_id TEXT PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS turns (
                 task_id TEXT NOT NULL, turn_no INTEGER NOT NULL, goal TEXT NOT NULL,
                 started_at TEXT NOT NULL, completed_at TEXT, PRIMARY KEY(task_id, turn_no)
@@ -138,6 +139,21 @@ class Store:
 
     def tasks(self) -> list[dict]:
         return [dict(r) for r in self.db.execute("SELECT * FROM tasks ORDER BY created_at DESC")]
+
+    def delete_task(self, task_id: str) -> None:
+        with self.db:
+            self.db.execute("INSERT INTO pending_deletions VALUES (?)", (task_id,))
+            for table in ("events", "steers", "turns", "operations", "model_usage"):
+                self.db.execute(f"DELETE FROM {table} WHERE task_id=?", (task_id,))
+            self.db.execute("DELETE FROM tasks WHERE id=?", (task_id,))
+        self._notify(task_id, "task")
+
+    def pending_deletions(self) -> list[str]:
+        return [r[0] for r in self.db.execute("SELECT task_id FROM pending_deletions")]
+
+    def finish_deletion(self, task_id: str) -> None:
+        with self.db:
+            self.db.execute("DELETE FROM pending_deletions WHERE task_id=?", (task_id,))
 
     def turns(self, task_id: str) -> list[dict]:
         return [

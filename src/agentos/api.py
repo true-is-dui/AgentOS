@@ -3,7 +3,7 @@ import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
@@ -93,6 +93,19 @@ def create_app(settings: Settings | None = None, model_factory=None, tool_factor
     @app.get("/api/tasks/{task_id}")
     async def detail(task_id: str, request: Request):
         return await request.app.state.service.detail(task_id)
+
+    @app.delete(
+        "/api/tasks/{task_id}",
+        status_code=204,
+        responses={
+            202: {"description": "会话已移除，剩余清理将在重启时重试"},
+            409: {"description": "会话仍在运行或轮次已变化"},
+        },
+    )
+    async def delete_task(task_id: str, request: Request, turn_no: int | None = None):
+        """删除会话及其全部轮次、检查点和工作区。"""
+        done = await request.app.state.service.delete_task(task_id, turn_no)
+        return Response(status_code=204 if done else 202)
 
     @app.get("/api/tasks/{task_id}/stream")
     async def stream_task(task_id: str, request: Request):

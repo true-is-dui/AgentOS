@@ -1,5 +1,8 @@
 import asyncio
 import json
+import logging
+import shutil
+import sqlite3
 import time
 from typing import NotRequired
 from uuid import uuid4
@@ -357,7 +360,40 @@ class RunService:
     def config(self, task_id: str) -> dict:
         return {"configurable": {"thread_id": task_id}, "recursion_limit": 250}
 
+    async def delete_task(self, task_id: str, turn_no: int | None = None) -> bool:
+        async with self.command_lock:
+            task = self.store.task(task_id, turn_no)
+            if task["status"] in (Status.RUNNING, Status.STOPPING):
+                raise Conflict("请先停止运行，再删除会话")
+            for sub in self.task_subscribers.pop(task_id, set()):
+                sub.close()
+            self.store.delete_task(task_id)
+            self.graphs.pop(task_id, None)
+            self.controls.pop(task_id, None)
+            self.workers.pop(task_id, None)
+            self.streaming_text.pop(task_id, None)
+        return await self._finish_deletion(task_id)
+
+    async def _finish_deletion(self, task_id: str) -> bool:
+        root = self.settings.data_dir / "workspaces"
+        path = root / task_id
+        try:
+            await self.checkpointer.adelete_thread(task_id)
+            if path.parent != root or path.name in ("", ".", "..") or root.is_symlink():
+                raise OSError("无效的工作区目录")
+            if path.is_symlink():
+                path.unlink()
+            elif path.exists():
+                await asyncio.to_thread(shutil.rmtree, path)
+            self.store.finish_deletion(task_id)
+        except (OSError, sqlite3.Error):
+            logging.exception("会话 %s 清理未完成，重启后重试", task_id)
+            return False
+        return True
+
     async def recover(self):
+        for task_id in self.store.pending_deletions():
+            await self._finish_deletion(task_id)
         for task in self.store.tasks():
             if task["status"] in (Status.RUNNING, Status.STOPPING):
                 self.store.transition(task["id"], Status.STOPPED)
@@ -662,6 +698,9 @@ class RunService:
                     yield ("snapshot", await self.detail(task_id))
                 else:
                     yield (event, payload)
+        except KeyError as exc:
+            if exc.args != (task_id,) or task_id in self.task_subscribers:
+                raise
         finally:
             subscribers.discard(sub)
             if not subscribers:
