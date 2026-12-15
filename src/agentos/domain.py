@@ -15,7 +15,18 @@ class Status(StrEnum):
     FAILED = "failed"
 
 
+class Provider(StrEnum):
+    DEEPSEEK = "deepseek"
+    OPENAI = "openai"
+
+
+class ModelChoice(BaseModel, frozen=True):
+    provider: Provider
+    model: str = Field(min_length=1, max_length=128, pattern=r"^\S+$")
+
+
 class CreateTask(BaseModel):
+    selection: ModelChoice | None = None
     goal: Text
 
 

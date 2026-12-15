@@ -64,8 +64,9 @@ def create_app(settings: Settings | None = None, model_factory=None, tool_factor
     @app.get("/api/config")
     async def config():
         return {
-            "model": settings.model,
-            "configured": bool(settings.key()),
+            **settings.default.model_dump(),
+            "choices": settings.choices(),
+            "configured": bool(settings.key(settings.provider)),
             "demo_prompt": DEMO_PROMPT,
         }
 
@@ -89,7 +90,7 @@ def create_app(settings: Settings | None = None, model_factory=None, tool_factor
 
     @app.post("/api/tasks", status_code=201)
     async def create(body: CreateTask, request: Request):
-        return await request.app.state.service.create(body.goal)
+        return await request.app.state.service.create(body.goal, body.selection)
 
     @app.get("/api/tasks/{task_id}")
     async def detail(task_id: str, request: Request):

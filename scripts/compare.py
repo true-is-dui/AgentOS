@@ -133,7 +133,7 @@ class BaselineService(RunService):
         if task_id not in self.graphs:
             meter = ControlMiddleware(task_id, self.store, self.settings)
             self.graphs[task_id] = create_agent(
-                self.model_factory(),
+                self._model(task_id),
                 self.tool_factory(self.workspace(task_id)),
                 system_prompt=SYSTEM_PROMPT,
                 middleware=[MetricsMiddleware(meter)],
@@ -153,7 +153,7 @@ class BaselineService(RunService):
         self._launch(task_id, {"messages": [HumanMessage(content=goal + "\n追加要求：" + steer)]})
 
 
-async def trial(settings, mode, case="dependencies"):
+async def trial(settings: Settings, mode, case="dependencies"):
     goal, steer = CASES[case]["goal"], CASES[case]["steer"]
     moved, release = asyncio.Event(), asyncio.Event()
 
@@ -232,7 +232,7 @@ async def trial(settings, mode, case="dependencies"):
             detail = await service.detail(task_id)
             checks = check_artifacts(workspace, detail, case, initial)
         except Exception as exc:
-            failure = str(exc).replace(settings.key(), "[redacted]") if settings.key() else str(exc)
+            failure = settings.redact(exc) or type(exc).__name__
         finally:
             finished = time.monotonic()
             await service.close()
@@ -377,25 +377,30 @@ async def main():
     parser.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES))
     parser.add_argument("--max-model-calls", type=int, default=24)
     parser.add_argument("--budget-file", type=Path, default=Path("test-results/live-budget.sqlite"))
-    parser.add_argument("--budget-usd", type=float, default=2)
+    parser.add_argument("--budget-usd", type=float)
     args = parser.parse_args()
     if args.trials < 1:
         raise ValueError("--trials 必须大于等于 1")
-    settings = Settings(max_model_calls=args.max_model_calls)
     if __package__:
-        from .experiment_budget import install_budget
+        from .experiment_budget import experiment_settings
     else:
-        from experiment_budget import install_budget
-    install_budget(args.budget_file, args.budget_usd)
+        from experiment_budget import experiment_settings
+    settings = experiment_settings(
+        args.budget_file, args.budget_usd, max_model_calls=args.max_model_calls
+    )
     base_dir = settings.data_dir / "comparisons" / str(uuid4())
     results = []
     output = Path(args.output)
+    if output.exists():
+        raise FileExistsError(output)
     output.parent.mkdir(parents=True, exist_ok=True)
     metadata = {
-        "model": settings.model,
-        "base_url": settings.base_url,
+        **settings.default.model_dump(),
+        "endpoint_id": settings.endpoint_id(settings.provider),
+        "max_retries": settings.max_retries,
+        "budget_usd": args.budget_usd,
         "code_version": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
-        "temperature": 0,
+        "temperature": 0 if settings.provider == "deepseek" else None,
         "max_output_tokens": 6000,
         "max_model_calls_per_run": settings.max_model_calls,
         "trials_per_mode": args.trials,

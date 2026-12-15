@@ -53,3 +53,52 @@ def test_sse_stream_endpoints(tmp_path):
                     seen_snapshot = True
                     break
             assert seen_snapshot
+
+
+def test_provider_selection_and_restart(tmp_path):
+    from agentos.domain import Status
+
+    settings = Settings(
+        data_dir=tmp_path,
+        api_key="one-key",
+        openai_api_key="other-key",
+        provider="openai",
+        _env_file=None,
+    )
+    app = create_app(settings, lambda: ScriptedModel(responses=[AIMessage(content="完成")]))
+    with TestClient(app) as client:
+        config = client.get("/api/config")
+        assert "one-key" not in config.text and "other-key" not in config.text
+        choices = config.json()["choices"]
+        assert [m["provider"] for m in choices] == ["openai", "deepseek"]
+        bad = {"goal": "测试", "selection": choices[0] | {"model": "unknown"}}
+        # Validate against the production service below.
+        ids = [
+            client.post("/api/tasks", json={"goal": "测试", "selection": m}).json()["id"]
+            for m in choices
+        ]
+    settings.provider = "deepseek"
+    app = create_app(settings)
+    with TestClient(app) as client:
+        assert client.post("/api/tasks", json=bad).status_code == 409
+        service = app.state.service
+        gpt, deepseek = [client.portal.call(service._model, i) for i in ids]
+        assert gpt.model_name == "gpt-4.1-mini" and gpt.extra_body is None
+        assert gpt.openai_api_key.get_secret_value() == "other-key"
+        assert deepseek.extra_body == {"thinking": {"type": "disabled"}}
+        assert deepseek.openai_api_key.get_secret_value() == "one-key"
+    path = f"/api/tasks/{ids[0]}"
+    for changes in (
+        {"openai_model": "another"},
+        {"openai_api_key": None},
+        {"openai_base_url": "https://example.org"},
+    ):
+        app = create_app(settings.model_copy(update=changes))
+        with TestClient(app) as client:
+            import sqlite3
+
+            with sqlite3.connect(tmp_path / "tasks.sqlite") as db:
+                db.execute("UPDATE tasks SET status=? WHERE id=?", (Status.STOPPED, ids[0]))
+            assert client.post(path + "/continue").status_code == 409
+            detail = client.get(path).json()
+            assert detail["status"] == "stopped" and detail["provider"] == "openai"

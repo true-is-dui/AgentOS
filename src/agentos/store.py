@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from agentos.domain import Conflict, Status
+from agentos.domain import Conflict, ModelChoice, Status
 
 
 def now() -> str:
@@ -44,6 +44,12 @@ class Store:
             );
         """)
 
+        columns = {r["name"] for r in self.db.execute("PRAGMA table_info(tasks)")}
+        with self.db:
+            for name in ("provider", "model", "endpoint_id"):
+                if name not in columns:
+                    self.db.execute(f"ALTER TABLE tasks ADD COLUMN {name} TEXT")
+
     def close(self):
         self.db.close()
 
@@ -51,11 +57,28 @@ class Store:
         for listener in list(self.listeners):
             listener(task_id, scope)
 
-    def create(self, task_id: str, goal: str):
+    def create(
+        self,
+        task_id: str,
+        goal: str,
+        choice: ModelChoice | None = None,
+        endpoint_id: str | None = None,
+    ):
         with self.db:
             self.db.execute(
-                "INSERT INTO tasks(id,goal,status,created_at,updated_at) VALUES (?,?,?,?,?)",
-                (task_id, goal, Status.RUNNING, now(), now()),
+                "INSERT INTO tasks(id,goal,status,created_at,updated_at,"
+                "provider,model,endpoint_id) "
+                "VALUES (?,?,?,?,?,?,?,?)",
+                (
+                    task_id,
+                    goal,
+                    Status.RUNNING,
+                    now(),
+                    now(),
+                    choice.provider if choice else None,
+                    choice.model if choice else None,
+                    endpoint_id,
+                ),
             )
             self._event(task_id, "created", {"goal": goal})
         self._notify(task_id, "task")

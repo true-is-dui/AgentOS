@@ -11,7 +11,7 @@ from langgraph.types import Command, interrupt
 
 from agentos.config import Settings
 from agentos.demo import seed
-from agentos.domain import Conflict, Status
+from agentos.domain import Conflict, ModelChoice, Provider, Status
 from agentos.store import Store
 from agentos.tools import create_tools
 from agentos.workspace import Workspace
@@ -124,6 +124,7 @@ class ControlMiddleware(AgentMiddleware):
                     "model_finished",
                     {
                         "seconds": round(elapsed, 3),
+                        "response_model": message.response_metadata.get("model_name"),
                         "content": message.content,
                         "tools": [t["name"] for t in message.tool_calls],
                         "usage": message.usage_metadata,
@@ -209,7 +210,7 @@ class RunService:
         self.settings = settings
         self.store = store
         self.checkpointer = checkpointer
-        self.model_factory = model_factory or self._model
+        self.model_factory = model_factory
         self.tool_factory = tool_factory
         self.graphs = {}
         self.workers: dict[str, asyncio.Task] = {}
@@ -233,20 +234,27 @@ class RunService:
     def list_tasks(self) -> list[dict]:
         return [t | {"metrics": self.store.metrics(t["id"])} for t in self.store.tasks()]
 
-    def _model(self):
-        if not self.settings.key():
-            raise Conflict(
-                "尚未配置 DeepSeek API 密钥，请在项目 .env 或环境变量中设置 AGENTOS_API_KEY"
-            )
+    def _model(self, task_id: str):
+        if self.model_factory:
+            return self.model_factory()
+        task = self.store.task(task_id)
+        if not task["provider"] or not task["model"]:
+            raise Conflict("历史任务未记录原模型，请新建任务")
+        choice = ModelChoice(provider=task["provider"], model=task["model"])
+        self.settings.validate_choice(choice)
+        if task["endpoint_id"] != self.settings.endpoint_id(choice.provider):
+            raise Conflict("任务的模型接口地址已变更，请恢复原地址后继续")
+        deepseek = choice.provider == Provider.DEEPSEEK
         return ChatOpenAI(
-            model=self.settings.model,
-            api_key=self.settings.key(),
-            base_url=self.settings.base_url,
-            temperature=0,
+            model=choice.model,
+            api_key=self.settings.key(choice.provider),
+            base_url=self.settings.endpoint(choice.provider),
+            temperature=0 if deepseek else None,
             max_tokens=6000,
+            stream_usage=True,
             timeout=self.settings.model_timeout,
-            max_retries=1,
-            extra_body={"thinking": {"type": "disabled"}},
+            max_retries=self.settings.max_retries,
+            extra_body={"thinking": {"type": "disabled"}} if deepseek else None,
         )
 
     def workspace(self, task_id: str) -> Workspace:
@@ -256,7 +264,7 @@ class RunService:
     def graph(self, task_id: str):
         if task_id not in self.graphs:
             self.graphs[task_id] = create_agent(
-                self.model_factory(),
+                self._model(task_id),
                 self.tool_factory(self.workspace(task_id)),
                 system_prompt=SYSTEM_PROMPT,
                 middleware=[ControlMiddleware(task_id, self.store, self.settings)],
@@ -273,12 +281,14 @@ class RunService:
                 self.store.transition(task["id"], Status.STOPPED)
                 self.store.event(task["id"], "service_recovered", {})
 
-    async def create(self, goal: str) -> dict:
+    async def create(self, goal: str, selection: ModelChoice | None = None) -> dict:
         # Validate model configuration before allocating a task/workspace.
-        self.model_factory()
+        choice = selection or self.settings.default
+        if not self.model_factory:
+            self.settings.validate_choice(choice)
         task_id = str(uuid4())
         seed(self.settings.data_dir / "workspaces" / task_id)
-        self.store.create(task_id, goal)
+        self.store.create(task_id, goal, choice, self.settings.endpoint_id(choice.provider))
         self._launch(task_id, {"messages": [HumanMessage(content=goal, id="goal-" + task_id)]})
         return self.store.task(task_id)
 
@@ -338,11 +348,7 @@ class RunService:
             raise
         except Exception as exc:
             # Credential contents never enter event/error payloads.
-            error = (
-                str(exc).replace(self.settings.key(), "[redacted]")
-                if self.settings.key()
-                else str(exc)
-            )
+            error = self.settings.redact(exc)
             self.store.transition(task_id, Status.FAILED, error=error[:2000])
         finally:
             if self.streaming_text.pop(task_id, ""):

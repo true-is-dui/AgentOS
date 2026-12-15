@@ -32,8 +32,8 @@ async def test_paired_trial_records_real_artifacts_and_missing_usage(tmp_path, m
             AIMessage(content="完成"),
         ]
     )
-    monkeypatch.setattr(RunService, "_model", lambda _: model)
-    result = await trial(Settings(data_dir=tmp_path, _env_file=None), mode)
+    monkeypatch.setattr(RunService, "_model", lambda _, task_id: model)
+    result = await trial(Settings(data_dir=tmp_path, api_key="fixture", _env_file=None), mode)
     assert result["success"], result
     assert result["missing_usage_responses"] == 4
     assert result["reached_intervention"]
@@ -45,8 +45,8 @@ async def test_paired_trial_records_real_artifacts_and_missing_usage(tmp_path, m
 
 async def test_paired_trial_preserves_failure_before_intervention(tmp_path, monkeypatch):
     model = ScriptedModel(responses=[AIMessage(content="没有执行")])
-    monkeypatch.setattr(RunService, "_model", lambda _: model)
-    result = await trial(Settings(data_dir=tmp_path, _env_file=None), "enhanced")
+    monkeypatch.setattr(RunService, "_model", lambda _, task_id: model)
+    result = await trial(Settings(data_dir=tmp_path, api_key="fixture", _env_file=None), "enhanced")
     assert not result["success"]
     assert not result["reached_intervention"]
     assert result["after_intervention_seconds"] is None
@@ -97,3 +97,17 @@ async def test_budget_wraps_real_agent_requests_without_external_calls(tmp_path,
         task_id = (await service.create("读取文件"))["id"]
         done = await settled(service, task_id)
         assert done["status"] == "completed", done["error"]
+
+
+def test_experiments_isolate_usage_and_pricing(tmp_path):
+    from scripts.experiment_budget import experiment_settings
+
+    path = tmp_path / "ledger"
+    args = dict(api_key="test", openai_api_key="test", _env_file=None)
+    settings = experiment_settings(path, None, provider="openai", **args)
+    assert settings.max_retries == 0 and settings.choices() == [settings.default]
+    assert not path.exists()
+    with pytest.raises(ValueError):
+        experiment_settings(path, 2, provider="openai", **args)
+    with pytest.raises(ValueError):
+        experiment_settings(path, None, provider="deepseek", **args)
