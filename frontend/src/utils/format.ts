@@ -57,7 +57,7 @@ export const EVENT_NAMES: Record<string, string> = {
   model_finished: "模型推理完成",
   tool_started: "调用工具",
   tool_finished: "工具完成",
-  tool_skipped: "拦截旧工具调用",
+  tool_skipped: "跳过工具调用",
   operation_reused: "复用已完成操作",
   operation_recovered: "恢复文件操作",
   service_recovered: "服务重启恢复",
@@ -199,6 +199,7 @@ export function formatEventSummary(event: TaskEvent): string {
       return typeof d.answer === "string" ? d.answer : "已提交用户决策";
     case "tool_skipped": {
       const name = typeof d.name === "string" ? (TOOL_LABELS[d.name] ?? d.name) : "工具";
+      if (d.reason === "write_order") return name + "（本轮仅执行第一项文件修改）";
       const reason = d.reason === "ask_user" ? "等待用户确认" : "检测到新追加要求";
       return `${name}（${reason}）`;
     }

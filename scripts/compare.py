@@ -84,6 +84,10 @@ def check_artifacts(workspace, detail, case, initial):
         "sources": "inbox/project.md" in text and "inbox/meeting.md" in text,
     }
     checks["pdf_matches_markdown"] = pdf_matches_markdown(text, extracted.stdout)
+    checks["dependency_claims"] = not re.search(
+        r"(?:缺少|未找到|没有提供|未提供).{0,6}依赖清单|依赖清单.{0,4}(?:缺失|不存在)|未在依赖明示",
+        text,
+    )
     if case == "dependencies":
         checks["dependency_facts"] = all(
             term in text
@@ -107,7 +111,7 @@ def check_artifacts(workspace, detail, case, initial):
 
 
 class MetricsMiddleware(AgentMiddleware):
-    """Baseline middleware observes usage only; it has no Stop/Steer behavior."""
+    """Share usage and write ordering with the runtime, without Stop or Steer."""
 
     def __init__(self, meter):
         self.meter = meter
@@ -119,6 +123,8 @@ class MetricsMiddleware(AgentMiddleware):
     async def awrap_tool_call(self, request, handler):
         async with self.tool_lock:
             call = request.tool_call
+            if deferred := self.meter.defer_write(call, request.state["messages"][-1].tool_calls):
+                return deferred
             self.meter.store.event(
                 self.meter.task_id,
                 "tool_started",
@@ -267,12 +273,46 @@ async def trial(settings: Settings, mode, case="dependencies"):
                 and (e["data"]["name"], json.dumps(e["data"]["args"], sort_keys=True))
                 in completed_signatures
             ]
+            categories = []
+            if not intervention:
+                categories.append("before_intervention")
+            if detail["status"] == "failed":
+                categories.append(
+                    "model_request"
+                    if any(e["kind"] == "model_error" for e in events)
+                    else "execution_error"
+                )
+            if failure == "TimeoutError":
+                categories.append("timeout")
+            if any(checks.get(k) is False for k in ("log_moved", "archive_unchanged")):
+                categories.append("file_state")
+            if case == "preserve_draft" and checks.get("draft_unchanged") is False:
+                early = any(op["args"].get("source") == "tmp/notes.tmp" for op in completed_before)
+                categories.append("draft_before_steer" if early else "draft_after_steer")
+            if any(
+                not ok
+                for k, ok in checks.items()
+                if k
+                not in {
+                    "completed",
+                    "draft_unchanged",
+                    "draft_not_moved",
+                    "log_moved",
+                    "archive_unchanged",
+                }
+            ):
+                categories.append("report")
             (root / "detail.json").write_text(json.dumps(detail, ensure_ascii=False, indent=2))
             result = {
                 "mode": mode,
                 "case": case,
                 "task_id": task_id,
                 "checks": checks,
+                "failure_categories": categories,
+                "deferred_writes": sum(
+                    e["kind"] == "tool_skipped" and e["data"]["reason"] == "write_order"
+                    for e in events
+                ),
                 "success": bool(checks) and all(checks.values()) and failure is None,
                 "error": failure or detail["error"],
                 "elapsed_seconds": round(finished - started, 3),

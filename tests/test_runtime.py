@@ -226,7 +226,8 @@ async def test_stop_and_steer_between_two_tools_preserve_only_started_change(tmp
     async with service_at(tmp_path, model, tools) as service:
         task_id = (await service.create("依次清理日志与草稿"))["id"]
         await asyncio.wait_for(entered.wait(), 5)
-        remaining = ({"tmp/debug.log", "tmp/notes.tmp"} - set(started_sources)).pop()
+        assert started_sources == ["tmp/debug.log"]
+        remaining = "tmp/notes.tmp"
         service.store.add_steer(task_id, "保留文件 " + remaining)
         service.store.stop(task_id)
         release.set()
@@ -703,3 +704,32 @@ async def test_stream_task_emits_tokens_and_structured_tool_messages(tmp_path):
             m["role"] == "tool" and m.get("name") == "list_files"
             for m in final_snapshot["messages"]
         )
+
+
+async def test_only_first_mutation_runs_and_next_decision_sees_current_paths(tmp_path):
+    batch = AIMessage(
+        content="",
+        tool_calls=[
+            {
+                "name": "write_file",
+                "args": {"path": "reports/first.md", "content": "初稿"},
+                "id": "a",
+            },
+            {
+                "name": "move_file",
+                "args": {"source": "tmp/notes.tmp", "destination": ".trash/notes.tmp"},
+                "id": "b",
+            },
+        ],
+    )
+    model = ScriptedModel(responses=[batch, AIMessage(content="完成")])
+    async with service_at(tmp_path, model) as service:
+        task_id = (await service.create("先写初稿，再考虑清理"))["id"]
+        detail = await settled(service, task_id)
+        assert detail["status"] == "completed", detail["error"]
+        assert [op["call_id"] for op in detail["operations"]] == ["a"]
+        assert service.workspace(task_id).path("tmp/notes.tmp").exists()
+        assert "reports/first.md" not in model.seen[0][0].content
+        assert "reports/first.md" in model.seen[1][0].content
+        assert {m.tool_call_id for m in model.seen[1] if m.type == "tool"} == {"a", "b"}
+        assert any(e["data"].get("reason") == "write_order" for e in detail["events"])

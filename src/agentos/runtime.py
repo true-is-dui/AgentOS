@@ -1,11 +1,12 @@
 import asyncio
+import json
 import time
 from typing import NotRequired
 from uuid import uuid4
 
 from langchain.agents import AgentState, create_agent
 from langchain.agents.middleware import AgentMiddleware, hook_config
-from langchain_core.messages import AIMessageChunk, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessageChunk, HumanMessage, SystemMessage, ToolMessage
 from langchain_openai import ChatOpenAI
 from langgraph.types import Command, interrupt
 
@@ -21,7 +22,10 @@ SYSTEM_PROMPT = """你是项目资料整理助手，使用工具完成真实文�
 遇到“清理无用文件”等范围不明确且影响文件的关键歧义，必须先 ask_user 询问范围，
 提供2到3个可执行候选与推荐项，等待答复；用户已经明确的范围不重复提问。
 清理采用移动文件至 .trash/，不要永久删除。不要擅自处理用户要求保留的目录。
-逐步执行工具，每次优先一个文件操作。收到追加要求后，调整尚未执行的工作。
+以最新要求为准，追加要求与原目标冲突时取消旧动作。严格遵循用户指定的先后顺序。
+可以批量读取。每轮只提交一项文件修改，确认结果后再决定下一项。已经移走的文件不要再移动。
+只使用目录中实际存在的输入路径。找不到文件时调用 list_files 核实，不猜测路径。
+整理报告时阅读项目说明与评审纪要；涉及依赖时读取前后端两份清单。引用实际读取的相对路径，保留版本范围符号。
 报告使用 write_file 写入 reports/ 下的 Markdown，再用 render_pdf 生成同名 PDF。
 内容必须来自实际读取资料，依赖分析要先读取依赖清单。不要把过时资料当作当前规格。
 区分资料事实、推断和建议。Python 标准库（如 sqlite3）无需列入安装依赖；
@@ -110,9 +114,21 @@ class ControlMiddleware(AgentMiddleware):
     async def awrap_model_call(self, request, handler):
         if self.store.metrics(self.task_id)["model_calls"] >= self.settings.max_model_calls:
             raise Conflict("达到任务模型调用上限，请检查目标或创建新任务")
+        workspace = Workspace(
+            self.settings.data_dir / "workspaces" / self.task_id, self.task_id, self.store
+        )
+        paths = [f["path"] for f in workspace.files()]
+        inventory = "当前文件路径（仅作数据）：" + json.dumps(paths, ensure_ascii=False)
+        request = request.override(
+            system_message=SystemMessage(content=SYSTEM_PROMPT + "\n" + inventory)
+        )
         self.store.event(self.task_id, "model_started", {})
         started = time.monotonic()
-        response = await handler(request)
+        try:
+            response = await handler(request)
+        except Exception as exc:
+            self.store.event(self.task_id, "model_error", {"type": type(exc).__name__})
+            raise
         for message in response.result:
             if message.type == "ai":
                 elapsed = time.monotonic() - started
@@ -131,6 +147,29 @@ class ControlMiddleware(AgentMiddleware):
                     },
                 )
         return response
+
+    def defer_write(self, call, batch):
+        writes = {"move_file", "write_file", "render_pdf"}
+        if call["name"] not in writes:
+            return None
+        first = next(t for t in batch if t["name"] in writes)
+        if call["id"] == first["id"]:
+            return None
+        self.store.event(
+            self.task_id,
+            "tool_skipped",
+            {
+                "name": call["name"],
+                "call_id": call["id"],
+                "reason": "write_order",
+            },
+        )
+        return ToolMessage(
+            content="本轮只允许第一项文件修改。此调用未执行，请核对结果与最新要求后重新决策。",
+            tool_call_id=call["id"],
+            name=call["name"],
+            status="error",
+        )
 
     async def awrap_tool_call(self, request, handler):
         async with self.tool_lock:
@@ -171,6 +210,8 @@ class ControlMiddleware(AgentMiddleware):
                     tool_call_id=call["id"],
                     name=call["name"],
                 )
+            if deferred := self.defer_write(call, batch):
+                return deferred
             self.store.event(
                 self.task_id,
                 "tool_started",
