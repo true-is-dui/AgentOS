@@ -126,3 +126,35 @@ def test_project_facts_accept_package_names_without_partial_matches():
 
     assert has_project_facts("预约设备 fastapi==0.115.6 vue ^3.5.13")
     assert not has_project_facts("预约设备 fastapi-helper vuex")
+
+
+async def test_gpt55_budget_counts_cached_input_and_reasoning(tmp_path, monkeypatch):
+    import sqlite3
+    from types import SimpleNamespace
+
+    from agentos.runtime import ControlMiddleware
+    from scripts.experiment_budget import experiment_settings
+
+    async def complete(self, request, handler):
+        message = AIMessage(
+            content="完成",
+            usage_metadata={
+                "input_tokens": 1000,
+                "output_tokens": 200,
+                "total_tokens": 1200,
+                "input_token_details": {"cache_read": 400},
+                "output_token_details": {"reasoning": 150},
+            },
+        )
+        return SimpleNamespace(result=[message])
+
+    monkeypatch.setattr(ControlMiddleware, "awrap_model_call", complete)
+    ledger = tmp_path / "ledger"
+    args = dict(provider="openai", openai_api_key="fixture", openai_model="gpt-5.5", _env_file=None)
+    with pytest.raises(ValueError):
+        experiment_settings(ledger, None, **args)
+    experiment_settings(ledger, 5, **args)
+    request = SimpleNamespace(messages=[], system_message=None, tools=[])
+    await ControlMiddleware.awrap_model_call(None, request, None)
+    with sqlite3.connect(ledger) as db:
+        assert db.execute("SELECT usd FROM calls").fetchone()[0] == pytest.approx(0.0092)

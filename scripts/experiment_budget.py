@@ -11,7 +11,9 @@ from agentos.domain import Conflict, Provider
 from agentos.runtime import ControlMiddleware
 
 
-def install_budget(path: Path, limit: float):
+def install_budget(path: Path, limit: float, *, input_rate=0.30, output_rate=1.20, cache_rate=0.30):
+    if not 0 < limit < float("inf"):
+        raise ValueError("实验预算必须是有限正数")
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path)
     db.execute("CREATE TABLE IF NOT EXISTS calls(id INTEGER PRIMARY KEY, usd REAL, known INTEGER)")
@@ -25,7 +27,7 @@ def install_budget(path: Path, limit: float):
         }
         # UTF-8 byte count plus protocol allowance conservatively bounds input tokens.
         byte_count = len(json.dumps(payload, ensure_ascii=False).encode()) + 16384
-        reservation = (byte_count * 0.30 + 6000 * 1.20) / 1_000_000
+        reservation = (byte_count * input_rate + 6000 * output_rate) / 1_000_000
         with db:
             db.execute("BEGIN IMMEDIATE")
             spent = db.execute("SELECT COALESCE(SUM(usd),0) FROM calls").fetchone()[0]
@@ -37,9 +39,14 @@ def install_budget(path: Path, limit: float):
         response = await original(self, request, handler)
         usage = [m.usage_metadata for m in response.result if m.type == "ai"]
         if usage and all(u is not None for u in usage):
-            amount = (
-                sum(u["input_tokens"] * 0.30 + u["output_tokens"] * 1.20 for u in usage) / 1_000_000
-            )
+            amount = 0
+            for u in usage:
+                cached = (u.get("input_token_details") or {}).get("cache_read", 0)
+                amount += (
+                    (u["input_tokens"] - cached) * input_rate
+                    + cached * cache_rate
+                    + u["output_tokens"] * output_rate
+                ) / 1_000_000
             with db:
                 db.execute("UPDATE calls SET usd=?,known=1 WHERE id=?", (amount, call_id))
         return response
@@ -53,8 +60,12 @@ def experiment_settings(path: Path, limit: float | None, **kwargs) -> Settings:
     settings.validate_choice(choice)
     settings.extra_models = []
     if choice.provider == Provider.OPENAI:
-        if limit is not None:
-            raise ValueError("OpenAI 实验只记录用量，请移除 DeepSeek 美元预算参数")
+        if choice.model == "gpt-5.5":
+            if settings.endpoint(choice.provider) != "https://api.openai.com/v1" or limit is None:
+                raise ValueError("GPT-5.5 实验需要官方接口及明确的美元预算")
+            install_budget(path, limit, input_rate=5, output_rate=30, cache_rate=0.50)
+        elif limit is not None:
+            raise ValueError("当前 OpenAI 模型没有配置美元单价")
         settings.api_key = None
     else:
         if (
