@@ -27,6 +27,7 @@ const {
   clearError,
   selectTask,
   createTask,
+  deleteTask,
   stopCurrentTask,
   continueCurrentTask,
   submitMessage,
@@ -122,6 +123,8 @@ onUnmounted(() => {
         <TaskSidebar
           ref="sidebar"
           :tasks="tasks"
+          :busy="busy"
+          :on-delete="deleteTask"
           :selected-id="activeId"
           :drawer="false"
           @create="openCreate"
@@ -207,6 +210,8 @@ onUnmounted(() => {
       <TaskSidebar
         ref="sidebar"
         :tasks="tasks"
+        :busy="busy"
+        :on-delete="deleteTask"
         :selected-id="activeId"
         drawer
         @create="openCreate"

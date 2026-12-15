@@ -244,11 +244,42 @@ def exercise(url, output):
         expect(page.locator("#task-goal")).to_have_text("整理资料并询问清理范围")
         page.locator("#new-task").click()
         expect(page.locator("#goal-input")).to_have_value("未提交的新任务")
+        page.set_viewport_size({"width": 1440, "height": 900})
+        page.locator(".sidebar header").get_by_role("button", name="搜索会话").click()
+        expect(search).to_be_focused()
+        search.fill("明确读取")
+        expect(page.locator(".task-item")).to_have_count(1)
+        search.press("Escape")
+        page.locator(".task-item").filter(has_text="整理资料并询问清理范围").click()
+        row = page.locator(".row").filter(has_text="整理资料并询问清理范围")
+        row.hover()
+        remove = row.get_by_role("button", name="删除会话")
+        remove.click()
+        dialog = page.get_by_role("dialog", name="删除会话？")
+        expect(dialog).to_contain_text("整理资料并询问清理范围")
+        dialog.get_by_role("button", name="取消").click()
+        expect(dialog).to_be_hidden()
+        expect(page.locator(".task-item")).to_have_count(2)
+        remove.click()
+        dialog.get_by_role("button", name="删除", exact=True).click()
+        expect(row).to_have_count(0)
+        expect(page.locator("#task-goal")).to_contain_text("明确读取")
+        assert page.request.get(f"{url}/api/tasks/{first}").status == 404
+        assert not (output / "data" / "workspaces" / first).exists()
+        page.locator(".row").hover()
+        page.get_by_role("button", name="删除会话", exact=True).click()
+        dialog.get_by_role("button", name="删除", exact=True).click()
+        expect(page.locator(".task-item")).to_have_count(0)
+        expect(goal_input).to_have_value("未提交的新任务")
+        page.reload()
+        expect(goal_input).to_be_visible()
+        assert page.request.get(f"{url}/api/tasks").json() == []
         assert not errors, errors
         result = {
             "mode": "deterministic-model",
             "task_ids": [first, second],
             "checks": [
+                "delete-conversation",
                 "multi-turn-revision",
                 "turn-log-filter",
                 "question-refresh",

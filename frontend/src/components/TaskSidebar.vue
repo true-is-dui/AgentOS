@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from "vue";
-import { Close, Fold, EditPen, Search } from "@element-plus/icons-vue";
+import { ElDialog } from "element-plus";
+import { Close, Delete, Fold, EditPen, Search } from "@element-plus/icons-vue";
 import type { TaskSummary } from "@/types/api";
 import { STATUS_NAMES, formatTime } from "@/utils/format";
 import TaskStatusIcon from "./TaskStatusIcon.vue";
@@ -9,10 +10,24 @@ const props = defineProps<{
   tasks: TaskSummary[];
   selectedId: string | null;
   drawer: boolean;
+  busy: boolean;
+  onDelete: (task: TaskSummary) => Promise<boolean>;
 }>();
 
 defineEmits<{ create: []; select: [taskId: string]; close: [] }>();
 const searching = ref(false);
+const target = ref<TaskSummary>();
+const failure = ref("");
+
+async function confirmDelete() {
+  if (!target.value || props.busy) return;
+  try {
+    if (await props.onDelete(target.value)) target.value = undefined;
+  } catch (error) {
+    failure.value = error instanceof Error ? error.message : "删除失败，请重试";
+  }
+}
+
 const query = ref("");
 const search = ref<HTMLInputElement>();
 
@@ -61,36 +76,46 @@ function clearFilter() {
   searching.value = false;
 }
 
-function resetSearch() {
-  query.value = "";
-  focusSearch();
-}
-
-function escapeSearch(event: KeyboardEvent) {
-  if (!query.value) {
-    search.value?.blur();
-    return;
-  }
-  event.stopPropagation();
-  resetSearch();
-}
-
 defineExpose({ focusSearch, clearFilter });
 </script>
 
 <template>
   <div class="sidebar">
     <header>
-      <img class="brand-mark" src="@/assets/agentos.svg" alt="" />
-      <strong>AgentOS</strong>
-      <button
-        class="icon-btn"
-        title="收起任务列表"
-        aria-label="收起任务列表"
-        @click="$emit('close')"
-      >
-        <Close v-if="drawer" /><Fold v-else />
-      </button>
+      <div v-if="searching" class="search">
+        <Search />
+        <input
+          ref="search"
+          v-model="query"
+          type="text"
+          placeholder="搜索会话"
+          aria-label="搜索任务、模型或状态"
+          @keydown.esc.stop="clearFilter"
+        />
+        <button class="icon-btn" aria-label="关闭搜索" @click="clearFilter">
+          <Close />
+        </button>
+      </div>
+      <template v-else>
+        <img class="brand-mark" src="@/assets/agentos.svg" alt="" />
+        <strong>AgentOS</strong>
+        <button
+          class="icon-btn"
+          title="收起任务列表"
+          aria-label="收起任务列表"
+          @click="$emit('close')"
+        >
+          <Close v-if="drawer" /><Fold v-else />
+        </button>
+        <button
+          class="icon-btn"
+          title="搜索会话 (Ctrl K)"
+          aria-label="搜索会话"
+          @click="focusSearch"
+        >
+          <Search />
+        </button>
+      </template>
     </header>
 
     <button
@@ -102,53 +127,75 @@ defineExpose({ focusSearch, clearFilter });
       <EditPen />新建会话
     </button>
 
-    <button v-if="!searching" class="action" @click="focusSearch">
-      <Search />搜索任务<kbd v-if="!drawer">Ctrl K</kbd>
-    </button>
-    <div v-else class="search">
-      <Search />
-      <input
-        ref="search"
-        v-model="query"
-        type="text"
-        placeholder="搜索任务"
-        aria-label="搜索任务、模型或状态"
-        @blur="!query && (searching = false)"
-        @keydown.esc="escapeSearch"
-      />
-      <button v-if="query" class="icon-btn" aria-label="清空搜索" @click.prevent="resetSearch">
-        <Close />
-      </button>
-    </div>
-
     <nav id="task-list" aria-label="任务列表">
       <p v-if="!matches.length" class="empty">
         {{ query.trim() ? "没有匹配的任务" : "运行过的任务会出现在这里" }}
       </p>
       <section v-for="group in groups" :key="group.date">
         <h2 class="list-title">{{ group.date }}</h2>
-        <button
-          v-for="task in group.tasks"
-          :key="task.id"
-          class="task-item"
-          :aria-current="task.id === selectedId ? 'true' : undefined"
-          :title="
-            [
-              task.goal,
-              STATUS_NAMES[task.status],
-              task.model,
-              formatTime(task.updated_at, true),
-            ].join(' · ')
-          "
-          @click="$emit('select', task.id)"
-        >
-          <TaskStatusIcon v-if="task.status !== 'completed'" :status="task.status" />
-          <span class="sr-only">{{ STATUS_NAMES[task.status] }}</span>
-          <span class="subject">{{ task.goal }}</span>
-          <time :datetime="task.updated_at">{{ time.format(new Date(task.updated_at)) }}</time>
-        </button>
+        <div v-for="task in group.tasks" :key="task.id" class="row">
+          <button
+            class="task-item"
+            :aria-current="task.id === selectedId ? 'true' : undefined"
+            :title="
+              [
+                task.goal,
+                STATUS_NAMES[task.status],
+                task.model,
+                formatTime(task.updated_at, true),
+              ].join(' · ')
+            "
+            @click="$emit('select', task.id)"
+          >
+            <TaskStatusIcon v-if="task.status !== 'completed'" :status="task.status" />
+            <span class="sr-only">{{ STATUS_NAMES[task.status] }}</span>
+            <span class="subject">{{ task.goal }}</span>
+            <time :datetime="task.updated_at">{{ time.format(new Date(task.updated_at)) }}</time>
+          </button>
+          <button
+            class="icon-btn remove"
+            aria-label="删除会话"
+            :disabled="busy || task.status === 'running' || task.status === 'stopping'"
+            :title="
+              task.status === 'running' || task.status === 'stopping' ? '请先停止运行' : '删除会话'
+            "
+            @click="
+              failure = '';
+              target = task;
+            "
+          >
+            <Delete />
+          </button>
+        </div>
       </section>
     </nav>
+    <ElDialog
+      append-to-body
+      :model-value="!!target"
+      title="删除会话？"
+      width="410px"
+      :close-on-click-modal="false"
+      :close-on-press-escape="!busy"
+      :show-close="!busy"
+      @update:model-value="target = undefined"
+    >
+      <p class="delete-goal">{{ target?.goal }}</p>
+      <p>此会话的全部消息、运行记录和工作区文件将永久删除。</p>
+      <p v-if="failure" class="failure" role="alert">{{ failure }}</p>
+      <template #footer>
+        <button class="btn" :disabled="busy" @click="target = undefined">
+          {{ failure ? "关闭" : "取消" }}
+        </button>
+        <button
+          v-if="tasks.some((item) => item.id === target?.id)"
+          class="btn confirm"
+          :disabled="busy"
+          @click="confirmDelete"
+        >
+          删除
+        </button>
+      </template>
+    </ElDialog>
   </div>
 </template>
 
@@ -182,9 +229,10 @@ strong {
   font-weight: 600;
   letter-spacing: -0.025em;
 }
-header button,
-time,
-kbd {
+strong {
+  margin-right: auto;
+}
+time {
   margin-left: auto;
 }
 .action,
@@ -206,7 +254,7 @@ kbd {
   height: 18px;
 }
 .action:hover,
-.task-item:hover {
+.row:hover .task-item {
   background: var(--hover);
 }
 [aria-current] {
@@ -244,8 +292,7 @@ nav {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-time,
-kbd {
+time {
   font: inherit;
   font-size: 12px;
   color: var(--muted);
@@ -263,5 +310,50 @@ kbd {
   color: var(--muted);
   padding: 10px;
   text-align: center;
+}
+.row {
+  position: relative;
+}
+.remove {
+  position: absolute;
+  right: 5px;
+  top: 3px;
+}
+.remove:enabled:hover {
+  background: #fee9e8;
+  color: var(--danger);
+}
+.row time {
+  visibility: hidden;
+}
+@media (hover: hover) {
+  .row:not(:hover, :focus-within) .remove {
+    opacity: 0;
+  }
+  .row:not(:hover, :focus-within) time {
+    visibility: visible;
+  }
+}
+.delete-goal {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+.failure {
+  color: var(--danger);
+  margin-top: 12px;
+}
+.btn.confirm {
+  background: var(--danger);
+  color: white;
+  border: 0;
+  margin-left: 9px;
+}
+.btn.confirm:enabled:hover {
+  background: #a52525;
 }
 </style>

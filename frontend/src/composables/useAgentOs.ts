@@ -1,4 +1,5 @@
 import { computed, onMounted, onUnmounted, ref, shallowRef } from "vue";
+import { useSteerDraft } from "./useSteerDraft";
 import { agentOsApi } from "@/api/client";
 import type { AppConfig, ModelChoice, TaskDetail, TaskSummary } from "@/types/api";
 
@@ -101,11 +102,21 @@ export function useAgentOs() {
     };
     source.addEventListener("tasks", (event) => {
       const list: TaskSummary[] = JSON.parse(event.data);
+      const ids = new Set(list.map((task) => task.id));
+      for (const task of tasks.value) {
+        if (!ids.has(task.id)) useSteerDraft(task.id).value = "";
+      }
       tasks.value = list;
       listConnection.value = "online";
       loading.value = false;
       const selected = list.find((task) => task.id === selectedId.value);
-      selectTask(selected?.id ?? list[0]?.id ?? null);
+      const latest =
+        selected ??
+        list.reduce<TaskSummary | undefined>(
+          (last, task) => (!last || task.updated_at > last.updated_at ? task : last),
+          undefined,
+        );
+      selectTask(latest?.id ?? null);
     });
     source.onerror = () => {
       listConnection.value = "interrupted";
@@ -122,6 +133,19 @@ export function useAgentOs() {
     } catch (error) {
       if (selectedId.value === origin) errorMessage.value = toErrorMessage(error);
       return null;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function deleteTask(task: TaskSummary) {
+    if (busy.value) return false;
+    busy.value = true;
+    try {
+      await agentOsApi.deleteTask(task);
+      return true;
+    } catch (error) {
+      throw new Error(toErrorMessage(error));
     } finally {
       busy.value = false;
     }
@@ -190,6 +214,7 @@ export function useAgentOs() {
     clearError,
     selectTask,
     createTask,
+    deleteTask,
     stopCurrentTask,
     continueCurrentTask,
     submitMessage,

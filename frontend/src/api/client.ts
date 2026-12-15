@@ -51,6 +51,20 @@ export const agentOsApi = {
     return requestJson<AppConfig>("/api/config");
   },
 
+  async deleteTask(task: TaskSummary): Promise<void> {
+    const response = await fetch(
+      `/api/tasks/${encodeURIComponent(task.id)}?turn_no=${task.turn_no}`,
+      {
+        method: "DELETE",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      },
+    );
+    if (!response.ok) throw new Error(await parseErrorDetail(response));
+    if (response.status === 202) {
+      throw new Error("会话已移除，部分数据将在服务重启后继续清理。");
+    }
+  },
+
   listTasks(): Promise<TaskSummary[]> {
     return requestJson<TaskSummary[]>("/api/tasks");
   },
