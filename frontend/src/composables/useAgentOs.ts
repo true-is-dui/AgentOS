@@ -22,10 +22,6 @@ export function useAgentOs() {
   const streamingText = ref("");
   const listConnection = ref<Connection>("connecting");
   const taskConnection = ref<Connection>("connecting");
-  const connected = computed(
-    () =>
-      listConnection.value === "online" && (!selectedId.value || taskConnection.value === "online"),
-  );
   const interrupted = computed(
     () => listConnection.value === "interrupted" || taskConnection.value === "interrupted",
   );
@@ -182,7 +178,6 @@ export function useAgentOs() {
     selectedId,
     currentTask,
     streamingText,
-    connected,
     interrupted,
     loading,
     busy,

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { ElOption, ElSelect } from "element-plus";
-import { Back, Document, FolderOpened, RefreshLeft, Search } from "@element-plus/icons-vue";
+import { Document, FolderOpened, RefreshLeft, Search } from "@element-plus/icons-vue";
 import MessageComposer from "./MessageComposer.vue";
 import type { AppConfig, ModelChoice } from "@/types/api";
 
@@ -69,15 +69,6 @@ defineExpose({ focus });
 
 <template>
   <section id="new-task-view" aria-labelledby="create-title" @keydown="handleKeydown">
-    <button
-      v-if="canCancel"
-      class="back"
-      :disabled="busy"
-      @click="emit('cancel')"
-      title="返回原任务 (Esc)"
-    >
-      <Back />返回原任务
-    </button>
     <div class="start">
       <h1 id="create-title">要处理什么任务？</h1>
       <MessageComposer
@@ -142,7 +133,6 @@ defineExpose({ focus });
 #new-task-view {
   flex: 1;
   overflow: auto;
-  position: relative;
   display: flex;
   padding: 65px 24px max(60px, 15vh);
 }
@@ -207,11 +197,6 @@ button {
   border-radius: 9px;
   color: var(--muted);
   font-size: 14px;
-}
-.back {
-  position: absolute;
-  left: 16px;
-  top: 14px;
 }
 .error {
   margin: 15px 0;

@@ -20,7 +20,6 @@ const {
   selectedId,
   currentTask,
   streamingText,
-  connected,
   interrupted,
   loading,
   busy,
@@ -122,7 +121,7 @@ onUnmounted(() => {
       <aside v-if="showSidebar" class="navigation" aria-label="任务导航">
         <TaskSidebar
           ref="sidebar"
-          v-bind="{ tasks, connected, interrupted }"
+          :tasks="tasks"
           :selected-id="activeId"
           :drawer="false"
           @create="openCreate"
@@ -207,7 +206,7 @@ onUnmounted(() => {
     >
       <TaskSidebar
         ref="sidebar"
-        v-bind="{ tasks, connected, interrupted }"
+        :tasks="tasks"
         :selected-id="activeId"
         drawer
         @create="openCreate"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from "vue";
-import { Close, Fold, EditPen, Search, TopRight } from "@element-plus/icons-vue";
+import { Close, Fold, EditPen, Search } from "@element-plus/icons-vue";
 import type { TaskSummary } from "@/types/api";
 import { STATUS_NAMES, formatTime } from "@/utils/format";
 import TaskStatusIcon from "./TaskStatusIcon.vue";
@@ -8,8 +8,6 @@ import TaskStatusIcon from "./TaskStatusIcon.vue";
 const props = defineProps<{
   tasks: TaskSummary[];
   selectedId: string | null;
-  connected: boolean;
-  interrupted: boolean;
   drawer: boolean;
 }>();
 
@@ -150,14 +148,6 @@ defineExpose({ focusSearch, clearFilter });
         </button>
       </section>
     </nav>
-
-    <footer>
-      <span id="connection-label">
-        <i :class="{ connected, interrupted }" />
-        {{ interrupted ? "正在重连" : connected ? "已连接" : "连接中" }}
-      </span>
-      <a href="/docs" target="_blank" rel="noopener">API 文档 <TopRight /></a>
-    </footer>
   </div>
 </template>
 
@@ -172,10 +162,7 @@ defineExpose({ focusSearch, clearFilter });
 header,
 .action,
 .search,
-.task-item,
-footer,
-footer span,
-footer a {
+.task-item {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -275,33 +262,5 @@ kbd {
   color: var(--muted);
   padding: 10px;
   text-align: center;
-}
-footer {
-  flex: none;
-  padding: 17px 6px;
-  font-size: 12px;
-  color: var(--muted);
-  justify-content: space-between;
-  border-top: 1px solid var(--line);
-}
-footer span,
-footer a {
-  gap: 7px;
-}
-footer svg {
-  width: 13px;
-  height: 13px;
-}
-footer i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--muted);
-}
-footer .connected {
-  background: #239c72;
-}
-footer .interrupted {
-  background: var(--amber);
 }
 </style>
