@@ -9,15 +9,18 @@ const props = defineProps<{
   taskId: string;
   status: TaskStatus;
   busy: boolean;
-  onSteer: (text: string) => Promise<boolean>;
+  onSend: (text: string) => Promise<boolean>;
 }>();
 const emit = defineEmits<{ sent: []; stop: []; continue: [] }>();
 const text = useSteerDraft(props.taskId);
 
+const completed = computed(() => props.status === "completed");
 const canStop = computed(() => ["running", "stopping"].includes(props.status));
 const canResume = computed(() => ["stopped", "failed"].includes(props.status));
 const hint = computed(() => {
   switch (props.status) {
+    case "completed":
+      return "Shift + Enter 换行";
     case "running":
       return "下一次模型决策前生效";
     case "waiting":
@@ -31,8 +34,8 @@ const hint = computed(() => {
 
 async function send() {
   const draft = text.value;
-  if (!draft.trim() || props.busy || props.status === "completed") return;
-  if (await props.onSteer(draft.trim())) {
+  if (!draft.trim() || props.busy) return;
+  if (await props.onSend(draft.trim())) {
     if (text.value === draft) text.value = "";
     emit("sent");
   }
@@ -42,11 +45,11 @@ async function send() {
 <template>
   <MessageComposer
     v-model="text"
-    input-id="steer-text"
-    submit-id="steer-submit"
-    label="追加要求"
-    placeholder="追加要求或调整任务范围"
-    submit-label="发送要求"
+    :input-id="completed ? 'follow-up-text' : 'steer-text'"
+    :submit-id="completed ? 'follow-up-submit' : 'steer-submit'"
+    :label="completed ? '继续对话' : '追加要求'"
+    :placeholder="completed ? '继续追问，或交代下一个任务' : '追加要求或调整任务范围'"
+    :submit-label="completed ? '发送' : '发送要求'"
     :ready="!busy && !!text.trim()"
     :hide-send="(canStop || canResume) && !text.trim()"
     @send="send"

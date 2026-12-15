@@ -34,6 +34,7 @@ defineEmits<{
         <TaskStatusIcon :status="task.status" />
         {{ STATUS_NAMES[task.status] }}
       </span>
+      <span v-if="task.turn_no > 1" class="turn">第 {{ task.turn_no }} 轮</span>
       <span v-if="task.provider" id="task-model" :title="task.model ?? ''">
         {{ task.provider }} / {{ task.model }}
       </span>
@@ -44,8 +45,8 @@ defineEmits<{
         v-if="showNavigation && !creating"
         id="new-task"
         class="icon-btn"
-        aria-label="新建任务"
-        title="新建任务"
+        aria-label="新建会话"
+        title="新建会话"
         @click="$emit('create')"
       >
         <Plus />
@@ -80,6 +81,11 @@ defineEmits<{
   gap: 7px;
   flex: none;
   font-weight: 500;
+}
+.turn {
+  color: var(--muted);
+  white-space: nowrap;
+  font-size: 13px;
 }
 #task-model {
   font-size: 13px;

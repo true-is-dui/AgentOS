@@ -4,7 +4,7 @@ import { Bottom, Loading, VideoPause, Warning } from "@element-plus/icons-vue";
 import TaskMarkdown from "./TaskMarkdown.vue";
 import CopyResult from "./CopyResult.vue";
 import QuestionPanel from "./QuestionPanel.vue";
-import SteerComposer from "./SteerComposer.vue";
+import ConversationComposer from "./ConversationComposer.vue";
 import ToolSteps from "./ToolSteps.vue";
 import FileRow from "./FileRow.vue";
 import type { TaskDetail, WorkspaceFile } from "@/types/api";
@@ -16,7 +16,7 @@ const props = defineProps<{
   task: TaskDetail;
   streamingText: string;
   busy: boolean;
-  onSteer: (text: string) => Promise<boolean>;
+  onSend: (text: string) => Promise<boolean>;
 }>();
 
 const emit = defineEmits<{
@@ -26,8 +26,9 @@ const emit = defineEmits<{
   preview: [file: WorkspaceFile];
 }>();
 const timeline = computed(() => buildTimeline(props.task));
-const reports = computed(() => props.task.files.filter((file) => file.path.startsWith("reports/")));
-const activeWork = computed(() => describeActiveWork(props.task.status, props.task.events));
+const activeWork = computed(() =>
+  describeActiveWork(props.task.status, timeline.value.at(-1)?.events ?? []),
+);
 const streamingHtml = computed(() => renderMarkdown(props.streamingText));
 
 const scroll = ref<HTMLElement>();
@@ -59,7 +60,7 @@ const observer = new ResizeObserver(() => {
 onMounted(() => {
   if (content.value) observer.observe(content.value);
   if (scroll.value) observer.observe(scroll.value);
-  const result = content.value?.querySelector(".result");
+  const result = content.value?.querySelector(".turn:last-of-type .result");
   if (result && scroll.value && result.clientHeight > scroll.value.clientHeight - 50) {
     result.scrollIntoView({ block: "start" });
     onScroll();
@@ -77,36 +78,71 @@ function afterSend() {
     <div class="thread">
       <div ref="scroll" class="scroll" @scroll="onScroll">
         <div ref="content" id="messages" class="measure">
-          <p id="task-goal" class="user" :title="formatTime(task.created_at, true)">
-            {{ task.goal }}
-          </p>
-          <div v-if="timeline.entries.length" id="steer-history">
-            <template v-for="entry in timeline.entries" :key="entry.key">
-              <ToolSteps
-                v-if="entry.kind === 'tools'"
-                :steps="entry.steps"
-                @inspect="following = false"
-              />
-              <div v-else-if="entry.kind === 'steer'" class="request">
-                <p class="user">{{ entry.steer.text }}</p>
-                <div class="receipt">
-                  <time>已接收 {{ formatTime(entry.steer.received_at) }}</time>
-                  <time v-if="entry.steer.applied_at"
-                    >已生效 {{ formatTime(entry.steer.applied_at) }}</time
-                  >
-                  <span v-else class="pending">待生效</span>
+          <article
+            v-for="turn in timeline"
+            :key="turn.turn_no"
+            class="turn"
+            :data-turn="turn.turn_no"
+          >
+            <p
+              :id="turn.turn_no === 1 ? 'task-goal' : undefined"
+              class="user"
+              :title="formatTime(turn.started_at, true)"
+            >
+              {{ turn.goal }}
+            </p>
+            <div
+              v-if="turn.entries.length"
+              class="history"
+              :id="turn.turn_no === 1 ? 'steer-history' : undefined"
+            >
+              <template v-for="entry in turn.entries" :key="entry.key">
+                <ToolSteps
+                  v-if="entry.kind === 'tools'"
+                  :steps="entry.steps"
+                  @inspect="following = false"
+                />
+                <div v-else-if="entry.kind === 'steer'" class="request">
+                  <p class="user">{{ entry.steer.text }}</p>
+                  <div class="receipt">
+                    <time>已接收 {{ formatTime(entry.steer.received_at) }}</time>
+                    <time v-if="entry.steer.applied_at"
+                      >已生效 {{ formatTime(entry.steer.applied_at) }}</time
+                    >
+                    <span v-else class="pending">待生效</span>
+                  </div>
                 </div>
-              </div>
-              <p v-else-if="entry.kind === 'user'" class="user">{{ entry.text }}</p>
+                <p v-else-if="entry.kind === 'user'" class="user">{{ entry.text }}</p>
+                <TaskMarkdown
+                  v-else
+                  :source="entry.text"
+                  :task-id="task.id"
+                  :files="task.files"
+                  @preview="emit('preview', $event)"
+                />
+              </template>
+            </div>
+            <section v-if="turn.result || turn.reports.length" class="result">
               <TaskMarkdown
-                v-else
-                :source="entry.text"
+                v-if="turn.result"
+                :source="turn.result"
                 :task-id="task.id"
                 :files="task.files"
                 @preview="emit('preview', $event)"
               />
-            </template>
-          </div>
+              <div v-if="turn.reports.length" class="report-list">
+                <FileRow
+                  v-for="file in turn.reports"
+                  :key="file.path"
+                  :file="file"
+                  :task-id="task.id"
+                  report
+                  @preview="emit('preview', $event)"
+                />
+              </div>
+              <CopyResult v-if="turn.result" :text="turn.result" />
+            </section>
+          </article>
           <div v-if="streamingHtml" class="md-prose" v-html="streamingHtml" />
           <div v-if="activeWork && !streamingHtml" class="live" role="status">
             <Loading class="spin" />{{ activeWork }}
@@ -125,29 +161,6 @@ function afterSend() {
             :busy="busy"
             @submit="emit('answer', $event)"
           />
-          <section
-            v-if="timeline.result || (task.status === 'completed' && reports.length)"
-            class="result"
-          >
-            <TaskMarkdown
-              v-if="timeline.result"
-              :source="timeline.result"
-              :task-id="task.id"
-              :files="task.files"
-              @preview="emit('preview', $event)"
-            />
-            <div v-if="reports.length" class="report-list">
-              <FileRow
-                v-for="file in reports"
-                :key="file.path"
-                :file="file"
-                :task-id="task.id"
-                report
-                @preview="emit('preview', $event)"
-              />
-            </div>
-            <CopyResult v-if="timeline.result" :text="timeline.result" />
-          </section>
         </div>
       </div>
       <button
@@ -160,13 +173,16 @@ function afterSend() {
         <Bottom /><span v-if="task.question">查看待确认问题</span>
       </button>
     </div>
-    <SteerComposer
-      v-if="task.status !== 'completed'"
+    <p v-if="!task.provider || !task.model" class="measure legacy">
+      这条历史会话没有记录原模型，仅供查看。请新建会话。
+    </p>
+    <ConversationComposer
+      v-else
       class="measure dock"
       :task-id="task.id"
       :status="task.status"
       :busy="busy"
-      :on-steer="onSteer"
+      :on-send="onSend"
       @sent="afterSend"
       @stop="emit('stop')"
       @continue="emit('continue')"
@@ -202,20 +218,21 @@ function afterSend() {
   line-height: 1.75;
   overflow-wrap: anywhere;
 }
-#messages > * + * {
+#messages > * + *,
+.turn > * + * {
   margin-top: 23px;
 }
-#steer-history > * + * {
+.history > * + * {
   margin-top: 15px;
 }
-#steer-history > .step + .step {
+.history > .step + .step {
   margin-top: 0;
 }
-#steer-history > .step {
+.history > .step {
   margin-top: 5px;
 }
-#steer-history > .user,
-#steer-history > .request {
+.history > .user,
+.history > .request {
   margin-block: 23px;
 }
 .user {
@@ -275,6 +292,12 @@ function afterSend() {
   font-size: 13px;
 }
 
+.legacy {
+  color: var(--muted);
+  text-align: center;
+  margin-bottom: 24px;
+  font-size: 13px;
+}
 .dock {
   margin-block: 4px 24px;
 }

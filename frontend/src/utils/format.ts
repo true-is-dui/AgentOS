@@ -26,7 +26,8 @@ export const OPERATION_STATUS_LABELS: Record<string, string> = {
 };
 
 export const EVENT_NAMES: Record<string, string> = {
-  created: "创建任务",
+  created: "创建会话",
+  turn_started: "开始新一轮",
   status: "状态变更",
   stop_requested: "请求停止",
   steer_received: "收到追加要求",
@@ -48,6 +49,7 @@ export const EVENT_NAMES: Record<string, string> = {
 
 export const CONTROL_EVENT_KINDS = new Set([
   "created",
+  "turn_started",
   "status",
   "stop_requested",
   "model_cancelled",
@@ -169,6 +171,8 @@ export function formatOperationTarget(op: TaskOperation): string {
 export function formatEventSummary(event: TaskEvent): string {
   const d = event.data ?? {};
   switch (event.kind) {
+    case "turn_started":
+      return String(d.goal ?? "");
     case "status": {
       const s =
         typeof d.status === "string" ? (STATUS_NAMES[d.status as TaskStatus] ?? d.status) : "";

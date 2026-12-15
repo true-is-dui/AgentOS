@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import type { TaskDetail } from "@/types/api";
 import {
+  STATUS_NAMES,
   CONTROL_EVENT_KINDS,
   EVENT_NAMES,
   OPERATION_STATUS_LABELS,
@@ -14,21 +15,30 @@ import {
 
 const props = defineProps<{ task: TaskDetail }>();
 const all = ref(false);
+const selected = ref(0);
+const turn = computed(() => props.task.turns.find((t) => t.turn_no === selected.value));
+const operations = computed(() =>
+  props.task.operations.filter((op) => !selected.value || op.turn_no === selected.value),
+);
+const records = computed(() =>
+  props.task.events.filter((event) => !selected.value || event.turn_no === selected.value),
+);
 const events = computed(() =>
-  props.task.events.filter((event) => all.value || CONTROL_EVENT_KINDS.has(event.kind)).reverse(),
+  records.value.filter((event) => all.value || CONTROL_EVENT_KINDS.has(event.kind)).reverse(),
 );
 const reused = computed(
   () =>
     new Set(
       props.task.events
         .filter((event) => ["operation_recovered", "operation_reused"].includes(event.kind))
-        .map((event) => event.data.call_id),
+        .map((event) => event.turn_no + "/" + event.data.call_id),
     ),
 );
 </script>
 
 <template>
   <section class="log">
+    <strong v-if="task.turn_no > 1">会话累计</strong>
     <dl id="metrics">
       <template v-if="!task.provider">
         <dt>模型</dt>
@@ -47,15 +57,26 @@ const reused = computed(
         <dd :title="task.checkpoint_id">{{ shortId(task.checkpoint_id, 12) }}</dd>
       </template>
     </dl>
+    <template v-if="task.turn_no > 1">
+      <select v-model="selected" aria-label="查看轮次">
+        <option :value="0">全部轮次</option>
+        <option v-for="item in task.turns" :key="item.turn_no" :value="item.turn_no">
+          第 {{ item.turn_no }} 轮 · {{ STATUS_NAMES[item.status] }}
+        </option>
+      </select>
+      <p v-if="turn">{{ turn.goal }}</p>
+    </template>
     <h3>
-      文件操作 <span>{{ task.operations.length }}</span>
+      文件操作 <span>{{ operations.length }}</span>
     </h3>
-    <p v-if="!task.operations.length">尚未修改文件</p>
-    <div v-for="op in task.operations" :key="op.call_id" class="op">
+    <p v-if="!operations.length">尚未修改文件</p>
+    <div v-for="op in operations" :key="op.turn_no + '/' + op.call_id" class="op">
       <strong>
         {{ TOOL_LABELS[op.name] ?? op.name }}
         <span>{{
-          reused.has(op.call_id) ? "已复用" : (OPERATION_STATUS_LABELS[op.status] ?? op.status)
+          reused.has(op.turn_no + "/" + op.call_id)
+            ? "已复用"
+            : (OPERATION_STATUS_LABELS[op.status] ?? op.status)
         }}</span>
       </strong>
       <p>{{ formatOperationTarget(op) }}</p>
@@ -63,7 +84,7 @@ const reused = computed(
     <h3>
       {{ all ? "全部事件" : "关键事件" }}
       <button :aria-pressed="all" @click="all = !all">
-        {{ all ? "只看关键事件" : "全部事件 (" + task.events.length + ")" }}
+        {{ all ? "只看关键事件" : "全部事件 (" + records.length + ")" }}
       </button>
     </h3>
     <div id="event-list">
@@ -87,6 +108,16 @@ const reused = computed(
   padding: 22px;
   font-size: 13px;
   overflow-wrap: anywhere;
+}
+select {
+  margin: 18px 0 8px;
+  width: 100%;
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px;
+  color: var(--ink);
+  background: var(--rail);
 }
 dl {
   display: grid;

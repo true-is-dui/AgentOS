@@ -27,6 +27,32 @@ class BrowserModel(BaseChatModel):
         raise NotImplementedError
 
     async def _astream(self, messages, stop=None, run_manager=None, **kwargs):
+        latest = messages[-1]
+        if latest.type == "human" and latest.content == "报告依据是什么？":
+            assert "确定性浏览器回归完成" in messages[-2].content
+            yield ChatGenerationChunk(message=AIMessageChunk(content="依据是项目说明和依赖清单。"))
+            return
+        if latest.type == "human" and latest.content == "把依据补进报告":
+            assert messages[-2].content == "依据是项目说明和依赖清单。"
+            message = AIMessageChunk(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "write_file",
+                        "id": "browser-4",
+                        "args": {
+                            "path": "reports/report.md",
+                            "content": "# 中文报告\n\n依赖分析依据为项目说明和依赖清单。",
+                        },
+                    }
+                ],
+            )
+            yield ChatGenerationChunk(message=message)
+            return
+        if latest.type == "tool" and messages[-3].content == "把依据补进报告":
+            assert latest.status == "success"
+            yield ChatGenerationChunk(message=AIMessageChunk(content="已更新报告。"))
+            return
         explicit = "明确读取" in str(messages[1].content)
         steps = [
             (

@@ -176,6 +176,42 @@ def exercise(url, output):
         page.get_by_role("button", name="打开工作区面板").click()
         page.mouse.move(0, 0)
         page.screenshot(path=str(output / "desktop.png"), full_page=True)
+        tokens = page.evaluate("window.__sseTokens")
+        assert tokens, "浏览器没有收到模型增量事件"
+        follow = page.locator("#follow-up-text")
+        expect(follow).to_be_visible()
+        follow.fill("报告依据是什么？")
+        follow.press("Enter")
+        expect(page.locator('[data-turn="2"] .result')).to_contain_text("项目说明和依赖清单")
+        expect(page.locator('[data-turn="2"] .report-list')).to_have_count(0)
+        expect(page.locator(".task-item")).to_have_count(2)
+        follow.fill("把依据补进报告")
+        page.locator("#follow-up-submit").click()
+        expect(page.locator('[data-turn="3"] .result')).to_contain_text("已更新报告")
+        tokens = page.evaluate("window.__sseTokens")
+        assert any("已更新报告" in token for token in tokens)
+        page.reload()
+        expect(page.locator("#messages article")).to_have_count(3)
+        expect(page.locator("#messages .result")).to_have_count(3)
+        expect(page.locator("#messages .request")).to_have_count(1)
+        expect(follow).to_have_value("")
+        page.screenshot(path=str(output / "conversation.png"))
+        page.locator('[data-turn="3"] .result button').filter(has_text="report.md").click()
+        expect(page.locator("#preview-content")).to_contain_text("项目说明和依赖清单")
+        page.get_by_role("button", name="关闭预览", exact=True).click()
+        page.get_by_role("button", name="打开工作区面板").click()
+        page.get_by_role("button", name="运行记录").click()
+        selector = page.get_by_role("combobox", name="查看轮次")
+        selector.select_option("2")
+        expect(page.locator(".op")).to_have_count(0)
+        expect(page.locator("#event-list")).to_contain_text("报告依据是什么？")
+        selector.select_option("3")
+        expect(page.locator(".op")).to_have_count(1)
+        expect(page.locator(".op")).to_contain_text("report.md")
+        snapshot = page.request.get(f"{url}/api/tasks/{first}").json()
+        assert [turn["status"] for turn in snapshot["turns"]] == ["completed"] * 3
+        assert len(snapshot["steers"]) == 1
+        assert len(page.request.get(f"{url}/api/tasks").json()) == 2
         page.set_viewport_size({"width": 390, "height": 844})
         expect(page.locator("#inspector")).to_be_hidden()
         expect(page.locator("#steer-text")).to_have_count(0)
@@ -209,12 +245,12 @@ def exercise(url, output):
         page.locator("#new-task").click()
         expect(page.locator("#goal-input")).to_have_value("未提交的新任务")
         assert not errors, errors
-        tokens = page.evaluate("window.__sseTokens")
-        assert tokens, "浏览器没有收到模型增量事件"
         result = {
             "mode": "deterministic-model",
             "task_ids": [first, second],
             "checks": [
+                "multi-turn-revision",
+                "turn-log-filter",
                 "question-refresh",
                 "task-switch",
                 "task-search",
@@ -241,6 +277,7 @@ def exercise(url, output):
             "javascript_errors": errors,
             "tokens": tokens,
             "detail": detail,
+            "conversation": snapshot,
         }
         (output / "results.json").write_text(json.dumps(result, ensure_ascii=False, indent=2))
         context.close()

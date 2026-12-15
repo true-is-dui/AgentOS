@@ -35,8 +35,9 @@ const time = new Intl.DateTimeFormat("zh-CN", {
 const groups = computed(() => {
   const today = new Date();
   const groups: { date: string; tasks: TaskSummary[] }[] = [];
-  for (const task of matches.value) {
-    const created = new Date(task.created_at);
+  const recent = [...matches.value].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  for (const task of recent) {
+    const created = new Date(task.updated_at);
     const date =
       created.toDateString() === today.toDateString()
         ? "今天"
@@ -98,7 +99,7 @@ defineExpose({ focusSearch, clearFilter });
       :aria-current="!selectedId ? 'page' : undefined"
       @click="$emit('create')"
     >
-      <EditPen />新建任务
+      <EditPen />新建会话
     </button>
 
     <button v-if="!searching" class="action" @click="focusSearch">
@@ -136,7 +137,7 @@ defineExpose({ focusSearch, clearFilter });
               task.goal,
               STATUS_NAMES[task.status],
               task.model,
-              formatTime(task.created_at, true),
+              formatTime(task.updated_at, true),
             ].join(' · ')
           "
           @click="$emit('select', task.id)"
@@ -144,7 +145,7 @@ defineExpose({ focusSearch, clearFilter });
           <TaskStatusIcon v-if="task.status !== 'completed'" :status="task.status" />
           <span class="sr-only">{{ STATUS_NAMES[task.status] }}</span>
           <span class="subject">{{ task.goal }}</span>
-          <time :datetime="task.created_at">{{ time.format(new Date(task.created_at)) }}</time>
+          <time :datetime="task.updated_at">{{ time.format(new Date(task.updated_at)) }}</time>
         </button>
       </section>
     </nav>

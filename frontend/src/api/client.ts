@@ -66,23 +66,39 @@ export const agentOsApi = {
     return requestJson<TaskDetail>(`/api/tasks/${encodeURIComponent(taskId)}`);
   },
 
-  stopTask(taskId: string): Promise<TaskSummary> {
-    return requestJson<TaskSummary>(`/api/tasks/${encodeURIComponent(taskId)}/stop`, {
+  startTurn(taskId: string, afterTurn: number, text: string): Promise<TaskSummary> {
+    return requestJson<TaskSummary>(`/api/tasks/${encodeURIComponent(taskId)}/turns`, {
       method: "POST",
+      body: JSON.stringify({ after_turn: afterTurn, text }),
     });
   },
 
-  continueTask(taskId: string): Promise<TaskSummary> {
-    return requestJson<TaskSummary>(`/api/tasks/${encodeURIComponent(taskId)}/continue`, {
-      method: "POST",
-    });
+  stopTask(taskId: string, turnNo: number): Promise<TaskSummary> {
+    return requestJson<TaskSummary>(
+      `/api/tasks/${encodeURIComponent(taskId)}/stop?turn_no=${turnNo}`,
+      {
+        method: "POST",
+      },
+    );
   },
 
-  steerTask(taskId: string, payload: SteerRequest): Promise<TaskSummary> {
-    return requestJson<TaskSummary>(`/api/tasks/${encodeURIComponent(taskId)}/steer`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+  continueTask(taskId: string, turnNo: number): Promise<TaskSummary> {
+    return requestJson<TaskSummary>(
+      `/api/tasks/${encodeURIComponent(taskId)}/continue?turn_no=${turnNo}`,
+      {
+        method: "POST",
+      },
+    );
+  },
+
+  steerTask(taskId: string, turnNo: number, payload: SteerRequest): Promise<TaskSummary> {
+    return requestJson<TaskSummary>(
+      `/api/tasks/${encodeURIComponent(taskId)}/steer?turn_no=${turnNo}`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+    );
   },
 
   answerTask(taskId: string, payload: AnswerRequest): Promise<TaskSummary> {

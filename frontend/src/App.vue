@@ -29,7 +29,7 @@ const {
   createTask,
   stopCurrentTask,
   continueCurrentTask,
-  submitSteer,
+  submitMessage,
   submitAnswer,
 } = useAgentOs();
 
@@ -173,7 +173,7 @@ onUnmounted(() => {
           :task="currentTask"
           :streaming-text="streamingText"
           :busy="busy"
-          :on-steer="submitSteer"
+          :on-send="submitMessage"
           @stop="stopCurrentTask"
           @continue="continueCurrentTask"
           @answer="submitAnswer($event.interruptId, $event.answer)"

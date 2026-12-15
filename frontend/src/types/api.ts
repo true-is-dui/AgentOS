@@ -1,10 +1,4 @@
-export type TaskStatus =
-  | "running"
-  | "stopping"
-  | "stopped"
-  | "waiting"
-  | "completed"
-  | "failed";
+export type TaskStatus = "running" | "stopping" | "stopped" | "waiting" | "completed" | "failed";
 
 export interface ModelChoice {
   provider: "deepseek" | "openai";
@@ -25,6 +19,7 @@ export interface TaskMetrics {
 }
 
 export interface TaskSummary {
+  turn_no: number;
   provider: ModelChoice["provider"] | null;
   model: string | null;
   id: string;
@@ -58,6 +53,8 @@ export interface ToolCallItem {
 }
 
 export interface TaskMessage {
+  turn_no: number;
+  id?: string;
   role: MessageRole;
   content: string | Array<string | MessageTextPart>;
   tool_calls?: ToolCallItem[];
@@ -67,6 +64,7 @@ export interface TaskMessage {
 }
 
 export interface SteerRecord {
+  turn_no: number;
   id: string;
   task_id: string;
   text: string;
@@ -75,6 +73,7 @@ export interface SteerRecord {
 }
 
 export interface TaskEvent {
+  turn_no: number;
   id: number;
   task_id: string;
   kind: string;
@@ -88,6 +87,7 @@ export interface WorkspaceFile {
 }
 
 export interface TaskOperation {
+  turn_no: number;
   call_id: string;
   name: string;
   args: Record<string, unknown>;
@@ -95,7 +95,16 @@ export interface TaskOperation {
   result: string | null;
 }
 
+export interface TaskTurn {
+  turn_no: number;
+  goal: string;
+  status: TaskStatus;
+  started_at: string;
+  completed_at: string | null;
+}
+
 export interface TaskDetail extends TaskSummary {
+  turns: TaskTurn[];
   question: TaskQuestion | null;
   messages: TaskMessage[];
   streaming_text?: string;
