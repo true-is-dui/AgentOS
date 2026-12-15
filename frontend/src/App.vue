@@ -17,6 +17,10 @@ const {
   currentTask,
   streamingText,
   connected,
+  interrupted,
+  loading,
+  configError,
+  loadConfig,
   busy,
   errorMessage,
   clearError,
@@ -62,11 +66,6 @@ async function handleQuickRun(goal: string) {
   }
 }
 
-async function handleSteer(text: string): Promise<boolean> {
-  const result = await submitSteer(text);
-  return result !== null;
-}
-
 function openFilePreview(file: WorkspaceFile) {
   previewFile.value = file;
   previewVisible.value = true;
@@ -101,11 +100,11 @@ function handleValidationError(message: string) {
       />
 
       <el-alert
-        v-if="!connected && config"
+        v-if="interrupted"
         id="connection-banner"
         class="top-banner"
         type="warning"
-        title="SSE 实时连接暂时中断，正在自动重连，未发送的输入会保留。"
+        title="连接中断，正在重连…"
         :closable="false"
       />
       <el-alert
@@ -118,8 +117,12 @@ function handleValidationError(message: string) {
         @close="clearError"
       />
 
+      <div v-if="configError" role="alert">
+        无法读取模型配置
+        <button type="button" @click="loadConfig">重新加载</button>
+      </div>
       <main id="main-content" class="main-body">
-        <div v-if="!currentTask && selectedId" class="empty-scroll" role="status">正在加载任务…</div>
+        <div v-if="loading || (!currentTask && selectedId)" class="empty-scroll" role="status">正在加载任务…</div>
         <div v-else-if="!currentTask" class="empty-scroll">
           <EmptyWorkspace
             :demo-prompt="config?.demo_prompt ?? ''"
@@ -135,7 +138,7 @@ function handleValidationError(message: string) {
           :task="currentTask"
           :streaming-text="streamingText"
           :busy="busy"
-          :on-steer="handleSteer"
+          :on-steer="submitSteer"
           @answer="submitAnswer($event.interruptId, $event.answer)"
           @validation-error="handleValidationError"
         />

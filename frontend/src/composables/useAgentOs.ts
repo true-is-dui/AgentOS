@@ -1,220 +1,164 @@
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, shallowRef } from "vue";
 import { agentOsApi } from "@/api/client";
 import type { AppConfig, ModelChoice, TaskDetail, TaskSummary } from "@/types/api";
 
 const STORAGE_KEY = "agentos.selected";
+type Connection = "connecting" | "online" | "interrupted";
 
 function toErrorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return String(error);
+  if (error instanceof TypeError) return "无法连接服务，请检查网络后重试。";
+  if (error instanceof DOMException && error.name === "TimeoutError") {
+    return "请求超时，请先查看任务的最新状态。";
+  }
+  return error instanceof Error ? error.message : String(error);
 }
 
 export function useAgentOs() {
-  const config = ref<AppConfig | null>(null);
-  const tasks = ref<TaskSummary[]>([]);
+  const config = shallowRef<AppConfig | null>(null);
+  const configError = ref(false);
+  const tasks = shallowRef<TaskSummary[]>([]);
   const selectedId = ref<string | null>(localStorage.getItem(STORAGE_KEY));
-  const currentTask = ref<TaskDetail | null>(null);
+  const currentTask = shallowRef<TaskDetail | null>(null);
   const streamingText = ref("");
-  const tasksConnected = ref(false);
-  const taskConnected = ref(false);
-  const connected = computed(() => tasksConnected.value && (!selectedId.value || taskConnected.value));
+  const listConnection = ref<Connection>("connecting");
+  const taskConnection = ref<Connection>("connecting");
+  const connected = computed(() =>
+    listConnection.value === "online" && (!selectedId.value || taskConnection.value === "online"),
+  );
+  const interrupted = computed(() =>
+    listConnection.value === "interrupted" || taskConnection.value === "interrupted",
+  );
+  const loading = ref(true);
   const busy = ref(false);
   const errorMessage = ref<string | null>(null);
 
   let tasksSource: EventSource | null = null;
   let taskSource: EventSource | null = null;
-  let activeStreamTaskId: string | null = null;
-
-  function persistSelection(id: string | null) {
-    selectedId.value = id;
-    if (id) {
-      localStorage.setItem(STORAGE_KEY, id);
-    } else {
-      localStorage.removeItem(STORAGE_KEY);
-    }
-  }
+  let frame = 0;
 
   function closeTaskStream() {
-    if (taskSource) {
-      taskSource.close();
-      taskSource = null;
-    }
-    activeStreamTaskId = null;
-    taskConnected.value = false;
+    taskSource?.close();
+    taskSource = null;
+    cancelAnimationFrame(frame);
+    frame = 0;
+    taskConnection.value = "connecting";
+    currentTask.value = null;
+    streamingText.value = "";
   }
 
-  function connectTaskStream(taskId: string) {
-    if (activeStreamTaskId === taskId && taskSource) return;
+  function selectTask(taskId: string | null) {
+    if (selectedId.value === taskId && taskSource) return;
     closeTaskStream();
-    activeStreamTaskId = taskId;
-    streamingText.value = "";
-    currentTask.value = null;
+    errorMessage.value = null;
+    selectedId.value = taskId;
+    if (!taskId) {
+      localStorage.removeItem(STORAGE_KEY);
+      return;
+    }
 
+    localStorage.setItem(STORAGE_KEY, taskId);
     const source = new EventSource(`/api/tasks/${encodeURIComponent(taskId)}/stream`);
     taskSource = source;
+    let output = "";
 
     source.addEventListener("snapshot", (event) => {
-      if (selectedId.value !== taskId || taskSource !== source) return;
-      try {
-        const detail = JSON.parse((event as MessageEvent).data) as TaskDetail;
-        currentTask.value = detail;
-        streamingText.value = detail.streaming_text ?? "";
-        taskConnected.value = true;
-        const idx = tasks.value.findIndex((t) => t.id === detail.id);
-        if (idx !== -1) {
-          const prev = tasks.value[idx];
-          if (
-            prev.status !== detail.status ||
-            prev.error !== detail.error ||
-            prev.metrics.model_calls !== detail.metrics.model_calls
-          ) {
-            tasks.value[idx] = {
-              ...prev,
-              status: detail.status,
-              error: detail.error,
-              metrics: detail.metrics,
-            };
-          }
-        }
-      } catch {
-        // Ignore malformed SSE payload
-      }
+      if (taskSource !== source) return;
+      const detail: TaskDetail = JSON.parse(event.data);
+      currentTask.value = detail;
+      output = detail.streaming_text ?? "";
+      streamingText.value = output;
+      taskConnection.value = "online";
     });
 
     source.addEventListener("token", (event) => {
-      if (selectedId.value !== taskId || taskSource !== source) return;
-      try {
-        const payload = JSON.parse((event as MessageEvent).data) as { text?: string };
-        if (payload.text) {
-          streamingText.value += payload.text;
-        }
-      } catch {
-        // Ignore malformed token chunk
+      if (taskSource !== source) return;
+      const payload: { text: string } = JSON.parse(event.data);
+      output += payload.text;
+      // 同一帧内的片段只更新一次视图，完整快照始终覆盖先前的片段。
+      if (!frame) {
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          streamingText.value = output;
+        });
       }
     });
-
-    source.addEventListener("token_end", () => {
-      // Keep buffered streaming text visible until the paired snapshot lands to prevent flicker.
-    });
-
     source.onerror = () => {
-      if (taskSource === source) taskConnected.value = false;
-      // Native EventSource automatically reconnects and receives a fresh snapshot.
+      if (taskSource === source) taskConnection.value = "interrupted";
     };
   }
 
-  function syncSelectionWithTasks(fetchedTasks: TaskSummary[]) {
-    if (!fetchedTasks.length) {
-      persistSelection(null);
-      closeTaskStream();
-      currentTask.value = null;
-      streamingText.value = "";
-      return;
-    }
-    if (!selectedId.value || !fetchedTasks.some((task) => task.id === selectedId.value)) {
-      const nextId = fetchedTasks[0].id;
-      persistSelection(nextId);
-      connectTaskStream(nextId);
-      return;
-    }
-    if (selectedId.value && activeStreamTaskId !== selectedId.value) {
-      connectTaskStream(selectedId.value);
-    }
-  }
-
   async function loadConfig() {
+    configError.value = false;
     try {
       config.value = await agentOsApi.getConfig();
     } catch {
-      // Retried when SSE reconnects
+      configError.value = true;
     }
   }
 
   function connectTasksStream() {
-    if (tasksSource) {
-      tasksSource.close();
-      tasksSource = null;
-    }
     const source = new EventSource("/api/stream");
     tasksSource = source;
-
     source.onopen = () => {
-      tasksConnected.value = true;
-      if (!config.value) {
-        void loadConfig();
-      }
+      if (listConnection.value === "interrupted") void loadConfig();
     };
-
     source.addEventListener("tasks", (event) => {
-      try {
-        const fetchedTasks = JSON.parse((event as MessageEvent).data) as TaskSummary[];
-        tasks.value = fetchedTasks;
-        tasksConnected.value = true;
-        syncSelectionWithTasks(fetchedTasks);
-      } catch {
-        // Ignore malformed SSE payload
-      }
+      const list: TaskSummary[] = JSON.parse(event.data);
+      tasks.value = list;
+      listConnection.value = "online";
+      loading.value = false;
+      const selected = list.find((task) => task.id === selectedId.value);
+      selectTask(selected?.id ?? list[0]?.id ?? null);
     });
-
     source.onerror = () => {
-      tasksConnected.value = false;
+      listConnection.value = "interrupted";
     };
   }
 
-  function selectTask(taskId: string) {
-    if (selectedId.value === taskId && currentTask.value?.id === taskId) return;
-    errorMessage.value = null;
-    persistSelection(taskId);
-    connectTaskStream(taskId);
-  }
-
-  async function runMutation<T>(action: () => Promise<T>): Promise<T | null> {
+  async function runMutation(action: () => Promise<TaskSummary>): Promise<TaskSummary | null> {
     if (busy.value) return null;
+    const origin = selectedId.value;
     busy.value = true;
     errorMessage.value = null;
     try {
       return await action();
     } catch (error) {
-      errorMessage.value = toErrorMessage(error);
+      if (selectedId.value === origin) errorMessage.value = toErrorMessage(error);
       return null;
     } finally {
       busy.value = false;
     }
   }
 
-  function createTask(goal: string, selection?: ModelChoice): Promise<TaskSummary | null> {
-    return runMutation(async () => {
-      const created = await agentOsApi.createTask({ goal, selection });
-      persistSelection(created.id);
-      connectTaskStream(created.id);
-      return created;
-    });
+  async function createTask(goal: string, selection?: ModelChoice) {
+    const created = await runMutation(() => agentOsApi.createTask({ goal, selection }));
+    if (created) selectTask(created.id);
+    return created;
   }
 
-  function stopCurrentTask(): Promise<TaskSummary | null> {
-    const id = selectedId.value;
-    if (!id) return Promise.resolve(null);
-    return runMutation(() => agentOsApi.stopTask(id));
+  function stopCurrentTask() {
+    const id = currentTask.value?.id;
+    if (id) return runMutation(() => agentOsApi.stopTask(id));
   }
 
-  function continueCurrentTask(): Promise<TaskSummary | null> {
-    const id = selectedId.value;
-    if (!id) return Promise.resolve(null);
-    return runMutation(() => agentOsApi.continueTask(id));
+  function continueCurrentTask() {
+    const id = currentTask.value?.id;
+    if (id) return runMutation(() => agentOsApi.continueTask(id));
   }
 
-  function submitSteer(text: string): Promise<TaskSummary | null> {
-    const id = selectedId.value;
-    if (!id) return Promise.resolve(null);
-    return runMutation(() => agentOsApi.steerTask(id, { text }));
+  async function submitSteer(text: string) {
+    const id = currentTask.value?.id;
+    if (!id) return false;
+    return Boolean(await runMutation(() => agentOsApi.steerTask(id, { text })));
   }
 
-  function submitAnswer(interruptId: string, answer: string): Promise<TaskSummary | null> {
-    const id = selectedId.value;
-    if (!id) return Promise.resolve(null);
-    return runMutation(() =>
-      agentOsApi.answerTask(id, { interrupt_id: interruptId, answer }),
-    );
+  function submitAnswer(interruptId: string, answer: string) {
+    const id = currentTask.value?.id;
+    if (id) {
+      return runMutation(() =>
+        agentOsApi.answerTask(id, { interrupt_id: interruptId, answer }),
+      );
+    }
   }
 
   function clearError() {
@@ -228,27 +172,13 @@ export function useAgentOs() {
 
   onUnmounted(() => {
     closeTaskStream();
-    if (tasksSource) {
-      tasksSource.close();
-      tasksSource = null;
-    }
+    tasksSource?.close();
   });
 
   return {
-    config,
-    tasks,
-    selectedId,
-    currentTask,
-    streamingText,
-    connected,
-    busy,
-    errorMessage,
-    clearError,
-    selectTask,
-    createTask,
-    stopCurrentTask,
-    continueCurrentTask,
-    submitSteer,
-    submitAnswer,
+    config, configError, loadConfig,
+    tasks, selectedId, currentTask, streamingText, connected, interrupted, loading,
+    busy, errorMessage, clearError, selectTask, createTask,
+    stopCurrentTask, continueCurrentTask, submitSteer, submitAnswer,
   };
 }
