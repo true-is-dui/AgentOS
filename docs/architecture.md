@@ -1,10 +1,10 @@
 # AgentOS 架构与技术调研
 
-版本：1.3，2026-12-15。
+版本：1.4，2026-12-15。
 
 ## 技术选择
 
-采用单进程 FastAPI 应用，静态 Web 界面与 API 同源部署。前端源码在 `frontend/` 中基于 Vue 3、TypeScript、Vite 与 Element Plus 构建，产物输出至后端静态目录。Python 3.13，依赖由 uv.lock 锁定。LangChain `create_agent` 提供模型与工具循环，其底层 LangGraph 使用 SQLite checkpointer。DeepSeek 通过兼容 OpenAI 的 Chat Completions 接口接入；模型名称由配置指定，关闭 thinking 简化工具消息兼容。
+采用单进程 FastAPI 应用，静态 Web 界面与 API 同源部署。前端源码在 `frontend/` 中基于 Vue 3、TypeScript、Vite 与 Element Plus 构建，产物输出至后端静态目录。Python 3.13，依赖由 uv.lock 锁定。LangChain `create_agent` 提供模型与工具循环，其底层 LangGraph 使用 SQLite checkpointer。模型适配采用 LangChain ChatOpenAI，通过 Chat Completions 接入 OpenAI 和 DeepSeek。
 
 | 能力 | 复用组件 | 项目负责的边界 |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ flowchart LR
   Web[Web 操作台] --> API[FastAPI 接口]
   API --> Runs[运行服务]
   Runs --> Agent[LangChain Agent 与控制中间件]
-  Agent --> Model[DeepSeek]
+  Agent --> Model[OpenAI 或 DeepSeek]
   Agent --> Tools[受控文件与报告工具]
   Runs --> Store[任务与事件存储]
   Agent --> Checkpoint[LangGraph SQLite 检查点]
@@ -33,6 +33,14 @@ flowchart LR
 ```
 
 运行服务唯一管理任务状态、执行者及控制请求；存储模块统一写入应用表；LangGraph 独立管理检查点表。文件工具唯一修改任务工作区。HTTP 层执行输入校验并调用服务，不承担运行调度或文件整理逻辑。
+
+## 模型绑定与恢复
+
+服务端为两个供应商分别维护地址、密钥和主模型，附加模型共用所属供应商的连接配置。配置接口只返回默认选择、可选组合、配置状态和演示目标。创建请求从这些组合中选择，运行服务校验后将供应商、请求模型和规范化地址的 SHA-256 指纹一同写入任务表。密钥不进入任务和检查点。
+
+运行服务按任务构建 Agent。首次构建及重启后恢复时，核对该任务的选择、地址指纹与当前可用配置。冲突时在接收答案或改变运行状态前返回 HTTP 409。旧表增加可空字段，原值未知的任务不能继续执行。更换密钥后可继续使用相同接口。供应商可能更新模型别名指向，调用结束事件另存响应模型名，要求固定版本时应配置带版本的模型名。
+
+两种接口都启用流式用量返回，单次输出上限 6,000 Token。DeepSeek 请求指定温度 0 并关闭 thinking，OpenAI 使用模型默认采样参数。模型调用共享同一套工具和中间件。
 
 ## 状态与执行边界
 
@@ -83,4 +91,4 @@ Steer 使用独立消息 ID。检查点保存已注入的 ID，应用数据库�
 
 SQLite 保存状态迁移、模型调用耗时与原始 Token 用量、工具开始/结束、Steer 接收/生效、问题与答案、错误。缺失用量与零用量分别记录。操作台通过 SSE 订阅任务列表和当前任务，分别接收状态快照与模型输出片段，两条连接分别跟踪健康状态。刷新或重连后以服务端快照恢复界面；旧连接事件不能更新新任务，预览在切换任务时关闭。追加要求草稿按任务存入 sessionStorage。
 
-确定性测试使用模拟聊天模型与可控慢速工具，运行真实 LangGraph 与 SQLite。进程故障实验由父进程 SIGKILL 子进程、重启同一任务，并用 Linux inotify 独立观察文件替换。浏览器回归使用真实 HTTP/SSE 与确定性流式模型；DeepSeek 实验单独执行。计费实验共享 SQLite 预算记录，以峰时未命中缓存价格预留下一调用，关闭隐式重试，缺失用量保留预留额。
+确定性测试使用模拟聊天模型与可控慢速工具，运行真实 LangGraph 与 SQLite。进程故障实验由父进程 SIGKILL 子进程、重启同一任务，并用 Linux inotify 独立观察文件替换。浏览器回归使用真实 HTTP/SSE 与确定性流式模型；真实模型实验单独执行，限定默认模型并关闭隐式重试。OpenAI 按响应汇总 Token。官方 DeepSeek Flash 实验共享 SQLite 预算记录，以峰时未命中缓存价格预留下一调用，缺失用量保留预留额。

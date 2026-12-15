@@ -9,17 +9,30 @@
 ```bash
 sudo apt-get install ripgrep libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-noto-cjk
 uv sync --frozen
-cp .env.example .env
+cp -n .env.example .env
 ```
 
-在项目本地 `.env` 填写本项目使用的密钥：
+### 选择供应商和模型
+
+编辑本地 `.env` 后重启服务。下例默认使用 OpenAI，按需填写各自的密钥。切换默认供应商只需修改 `AGENTOS_PROVIDER` 为 `openai` 或 `deepseek`。原有三个 DeepSeek 配置项继续有效，省略供应商时默认 DeepSeek。
 
 ```dotenv
-AGENTOS_API_KEY=your-deepseek-api-key
+AGENTOS_PROVIDER=openai
+AGENTOS_OPENAI_API_KEY=
+AGENTOS_OPENAI_MODEL=gpt-4.1-mini
+AGENTOS_OPENAI_BASE_URL=https://api.openai.com/v1
+AGENTOS_API_KEY=
 AGENTOS_MODEL=deepseek-flash
+AGENTOS_BASE_URL=https://api.deepseek.com
+AGENTOS_EXTRA_MODELS=[]
 ```
 
-也可以通过 `AGENTOS_API_KEY` 环境变量提供密钥。`.env`、数据库、任务工作区、前端构建产物和测试输出均被 Git 忽略。
+- 在“新建任务”中选择已配置密钥的供应商和模型。首页快捷任务使用默认模型。可在 `AGENTOS_EXTRA_MODELS` 填写 JSON 数组，例如 `[{"provider":"openai","model":"gpt-4.1-mini-2025-04-14"}]`，同一供应商共用地址和密钥。模型须支持 Chat Completions、流式输出及工具调用。
+- API 客户端可从 `GET /api/config` 的 `choices` 选择一项，作为 `POST /api/tasks` 请求中的 `selection`，与 `goal` 一起提交。省略时采用服务端默认值。
+- 任务目标上方显示绑定的供应商和请求模型。继续、回答和重试沿用原配置。更换主模型后，可将旧名称放入附加列表。若地址改变或密钥缺失，恢复原地址或配置有效密钥后重启。旧库未记录模型的任务可查看，需新建任务重新执行。
+- 可用同名环境变量覆盖配置。`.env`、数据库、任务工作区、前端构建产物和测试输出均被 Git 忽略。
+
+### 构建和运行
 
 首次启动或修改前端界面后，先在 `frontend/` 构建静态资源至 `src/agentos/static/`，再启动后端服务（开发调试也可运行 `npm run dev` 并代理 `/api` 至 8000 端口）：
 
@@ -59,28 +72,27 @@ uv run python scripts/plot_evidence.py
 
 故障实验会强制终止独立测试子进程并使用原检查点恢复，保留 SQLite、文件指纹和进程外文件变化记录。浏览器回归自行启动独立服务，使用确定性流式模型，验证 SSE 重连、任务切换、控制操作及桌面/窄屏预览。重复执行时使用新的输出目录。
 
-以下脚本实际调用配置的 DeepSeek API，会消耗 Token，执行前确认调用规模与预算。前两个要求服务已经启动；对照脚本自行建立独立的数据目录。
+真实模型实验单独执行。先确认所选项目的额度。以下示例使用 OpenAI，仅记录返回用量。实验服务只开放默认模型，每个任务最多 24 次已返回调用，关闭隐式重试。先在独立终端启动实验服务。
 
 ```bash
-uv run python scripts/live_demo.py
+AGENTOS_PROVIDER=openai EXPERIMENT_DATA_DIR=test-results/run/live \
+uv run uvicorn scripts.experiment_budget:create_live_app --factory --host 127.0.0.1 --port 8031
+```
+
+另开终端执行。每批使用新目录，避免覆盖原始证据。
+
+```bash
 uv run playwright install chromium
-uv run python scripts/browser_smoke.py
-uv run python scripts/compare.py --trials 3 --budget-usd 2 --output test-results/comparison-current.json
+uv run python scripts/live_demo.py --url http://127.0.0.1:8031 --output test-results/run/live-demo.json
+uv run python scripts/browser_smoke.py --url http://127.0.0.1:8031 --output test-results/run/browser
+AGENTOS_PROVIDER=openai AGENTOS_DATA_DIR=test-results/run \
+uv run python scripts/compare.py --trials 3 --output test-results/run/comparison.json
+uv run python scripts/plot_evidence.py --comparison test-results/run/comparison.json --output test-results/run/figures
 ```
 
-- `live_demo.py`：通过 HTTP 执行澄清、Steer、文件操作后停止、继续和报告检查。
-- `browser_smoke.py`：通过真实浏览器操作上述控件，验证刷新恢复、文本预览、PDF、明确需求与窄屏布局。
-- `compare.py`：三类任务各三对，交替两组执行顺序，在指定日志移动完成后干预；基础组取消执行并用新线程重新提交目标和新增要求，增强组保留检查点继续。每次保存成功、失败、用量缺失、产物检查和重复操作指标。
+HTTP 演示在移动文件后停止并继续。浏览器脚本验证澄清、刷新、SSE 增量、报告预览、下载和窄屏布局。对照脚本自行建立独立工作区，每次运行后保存结果。若有未通过项，整批结束后返回非零退出码，仍可从结果文件生成图表。
 
-计费演示可使用共享预算服务，与对照脚本共用同一个账本：
-
-```bash
-EXPERIMENT_BUDGET_FILE=test-results/live-budget.sqlite EXPERIMENT_BUDGET_USD=2 \
-EXPERIMENT_DATA_DIR=test-results/live-data \
-uv run uvicorn scripts.experiment_budget:create_live_app --factory --host 127.0.0.1 --port 8000
-```
-
-预算按峰时、未命中缓存价格保守预留，默认关闭隐式重试；它是本地实验限额，实际费用以提供方账单为准。实验协议、指标口径与复现命令见[验证计划](docs/verification-plan.md)。
+官方 DeepSeek Flash 的实验预算需另行批准，参数及复核方法见[验证计划](docs/verification-plan.md)。本轮 GPT 实验共 18 次，按文件与报告验收条件复核后，重新提交通过 3/9，保留状态继续通过 8/9。三对双方通过的样本中，继续执行的干预后耗时差中位数为 +0.125 秒。
 
 验证结果与截图写入 `test-results/`。实际测量结果及覆盖范围见 [验证记录](docs/validation.md)。
 
