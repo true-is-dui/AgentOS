@@ -55,6 +55,7 @@ export const EVENT_NAMES: Record<string, string> = {
   answer: "收到用户决策",
   model_started: "开始模型推理",
   model_cancelled: "已取消等待模型响应",
+  question_repair: "正在将文字提问转换为确认选项",
   model_error: "模型请求失败",
   model_finished: "模型推理完成",
   tool_started: "调用工具",

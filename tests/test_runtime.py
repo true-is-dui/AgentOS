@@ -780,3 +780,33 @@ async def test_cancel_model_then_resume_with_new_requirements(tmp_path, restart)
     if restart:
         async with service_at(tmp_path, model) as service:
             await resume(service)
+
+
+@pytest.mark.parametrize("valid", [True, False])
+async def test_plain_confirmation_cannot_finish_or_write(tmp_path, valid):
+    question = call(
+        "ask_user",
+        {"question": "清理范围？", "options": ["仅日志", "保留全部"], "recommended": "仅日志"},
+        "ask",
+    )
+    write = call("move_file", {"source": "tmp/debug.log", "destination": ".trash/debug.log"})
+    model = ScriptedModel(
+        responses=[
+            AIMessage(content="请确认是否清理这两个文件。"),
+            question if valid else write,
+            AIMessage(content="已保留全部文件"),
+        ]
+    )
+    async with service_at(tmp_path, model) as service:
+        task_id = (await service.create("清理无用文件"))["id"]
+        detail = await settled(service, task_id)
+        assert not detail["operations"]
+        assert detail["status"] == ("waiting" if valid else "failed"), detail["error"]
+        if valid:
+            await service.continue_task(task_id, "保留全部", detail["question"]["interrupt_id"])
+        else:
+            service.store.add_steer(task_id, "保留全部")
+            await service.continue_task(task_id)
+        done = await settled(service, task_id)
+        assert done["status"] == "completed", done["error"]
+        assert not done["operations"]
