@@ -91,6 +91,26 @@ uv run python scripts/plot_evidence.py
 
 官方 `deepseek-flash` 需显式提供已批准的美元限额，演示服务用 `EXPERIMENT_BUDGET_USD`，对照脚本用 `--budget-usd`。同批共用 `test-results/live-budget.sqlite`，可用 `EXPERIMENT_BUDGET_FILE` 与 `--budget-file` 指向同一新账本。执行前核对预算脚本的价格假设，每百万输入按未命中缓存 0.30 美元、输出 1.20 美元预留。输入用 UTF-8 字节数加协议余量，输出按 6,000 Token 上限，缺失用量保留预留额。实际费用以账单为准。
 
+### DeepSeek 桌面多轮演示与配对
+
+在服务和对照终端设置相同环境变量。使用新的实验目录，先将 `EXPERIMENT_BUDGET_USD` 设为本批美元限额。
+
+```bash
+export AGENTOS_PROVIDER=deepseek AGENTOS_MODEL=deepseek-flash
+export AGENTOS_DATA_DIR=test-results/deepseek/data
+export EXPERIMENT_DATA_DIR=test-results/deepseek/demo-data
+export EXPERIMENT_BUDGET_FILE=test-results/deepseek/budget.sqlite
+
+# 服务终端
+uv run uvicorn scripts.experiment_budget:create_live_app --factory --host 127.0.0.1 --port 8049
+
+# 对照终端
+uv run python scripts/browser_smoke.py --url http://127.0.0.1:8049 --follow-up --output test-results/deepseek/browser
+uv run python scripts/compare.py --trials 3 --budget-usd "$EXPERIMENT_BUDGET_USD" --budget-file "$EXPERIMENT_BUDGET_FILE" --output test-results/deepseek/comparison.json
+```
+
+桌面演示在首次移动后停止，刷新并继续。第二轮仅追问版本依据，检查操作记录与两份报告的字节内容均不变。第三轮在原报告末尾追加版本核对，刷新后检查三轮记录、原正文和同名 PDF 下载内容。另开会话执行明确的只读任务。
+
 ### GPT-5.5 真实实验
 
 按 [OpenAI GPT-5.5 标准单价](https://developers.openai.com/api/docs/models/gpt-5.5)，每百万 Token 的普通输入、缓存读取、输出分别为 5、0.50、30 美元。推理 Token 已含在输出中。使用默认推理强度，沿用 6,000 Token 输出上限。实验入口只允许官方地址和显式预算。账本按输入字节与协议余量保守预留，无法替代供应商账单。
