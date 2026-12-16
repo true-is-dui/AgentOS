@@ -92,6 +92,18 @@ def exercise(url, output):
         page.screenshot(path=str(output / "new-task.png"))
         first = create("整理资料并询问清理范围")
         expect(page.locator("#question-panel")).to_be_visible()
+        fresh = context.new_page()
+        fresh.goto(url)
+        expect(fresh.locator(".task-item")).to_have_count(1)
+        expect(fresh.locator("#goal-input")).to_be_focused()
+        expect(fresh.locator(".task-item[aria-current=true]")).to_have_count(0)
+        fresh.locator(".task-item").click()
+        expect(fresh.locator("#question-panel")).to_be_visible()
+        fresh.locator("#new-task").click()
+        expect(fresh.locator("#goal-input")).to_be_visible()
+        fresh.reload()
+        expect(fresh.locator("#goal-input")).to_be_focused()
+        fresh.close()
         question = page.request.get(f"{url}/api/tasks/{first}").json()["question"]
         page.reload()
         expect(page.locator("#question-panel")).to_be_visible()
@@ -315,6 +327,7 @@ def exercise(url, output):
                 "new-task-draft",
                 "example-undo",
                 "new-task-navigation",
+                "fresh-tab-with-history",
                 "sidebar-resize-collapse",
                 "folder-toggle",
                 "result-preview",

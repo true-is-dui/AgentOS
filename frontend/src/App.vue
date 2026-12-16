@@ -101,6 +101,10 @@ function handleShortcut(event: KeyboardEvent) {
   }
 }
 
+watch(activeId, (id) => {
+  history.replaceState({ ...history.state, agentOsTask: id }, "");
+});
+
 watch(selectedId, () => {
   preview.value = null;
 });

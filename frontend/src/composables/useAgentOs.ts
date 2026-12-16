@@ -3,7 +3,6 @@ import { useSteerDraft } from "./useSteerDraft";
 import { agentOsApi } from "@/api/client";
 import type { AppConfig, ModelChoice, TaskDetail, TaskSummary } from "@/types/api";
 
-const STORAGE_KEY = "agentos.selected";
 type Connection = "connecting" | "online" | "interrupted";
 
 function toErrorMessage(error: unknown): string {
@@ -18,7 +17,7 @@ export function useAgentOs() {
   const config = shallowRef<AppConfig | null>(null);
   const configError = ref(false);
   const tasks = shallowRef<TaskSummary[]>([]);
-  const selectedId = ref<string | null>(localStorage.getItem(STORAGE_KEY));
+  const selectedId = ref<string | null>(history.state?.agentOsTask ?? null);
   const currentTask = shallowRef<TaskDetail | null>(null);
   const streamingText = ref("");
   const listConnection = ref<Connection>("connecting");
@@ -49,12 +48,8 @@ export function useAgentOs() {
     closeTaskStream();
     errorMessage.value = null;
     selectedId.value = taskId;
-    if (!taskId) {
-      localStorage.removeItem(STORAGE_KEY);
-      return;
-    }
+    if (!taskId) return;
 
-    localStorage.setItem(STORAGE_KEY, taskId);
     const source = new EventSource(`/api/tasks/${encodeURIComponent(taskId)}/stream`);
     taskSource = source;
     let output = "";
@@ -109,6 +104,7 @@ export function useAgentOs() {
       tasks.value = list;
       listConnection.value = "online";
       loading.value = false;
+      if (!selectedId.value) return;
       const selected = list.find((task) => task.id === selectedId.value);
       const latest =
         selected ??
