@@ -54,6 +54,33 @@ def exercise(url, output):
         expect(goal_input).to_be_focused()
         expect(goal_input).to_have_value("")
         expect(page.locator("#create-submit")).to_be_disabled()
+        pane = page.locator(".navigation")
+        separator = page.get_by_role("separator", name="调整侧栏宽度")
+        collapse = page.get_by_role("button", name="收起任务列表")
+        magnifier = page.get_by_role("button", name="搜索会话")
+        assert magnifier.bounding_box()["x"] < collapse.bounding_box()["x"]
+        default_width = pane.bounding_box()["width"]
+        separator.hover()
+        page.mouse.down()
+        page.mouse.move(default_width + 80, 320, steps=6)
+        page.mouse.up()
+        resized = pane.bounding_box()["width"]
+        assert resized > default_width + 70
+        page.reload()
+        expect(goal_input).to_be_focused()
+        assert pane.bounding_box()["width"] == resized
+        composer = page.locator("#new-task-view .composer")
+        original = composer.bounding_box()
+        collapse.click()
+        expect(pane).to_be_hidden()
+        assert composer.bounding_box()["y"] == original["y"]
+        page.get_by_role("button", name="任务列表", exact=True).click()
+        page.wait_for_function(
+            "document.querySelector('.navigation').getBoundingClientRect().x === 0"
+        )
+        assert composer.bounding_box() == original
+        separator.dblclick()
+        expect(separator).to_have_attribute("aria-valuenow", str(int(default_width)))
         goal_input.fill("第一行")
         goal_input.press("Shift+Enter")
         expect(goal_input).to_have_value("第一行\n")
@@ -288,6 +315,7 @@ def exercise(url, output):
                 "new-task-draft",
                 "example-undo",
                 "new-task-navigation",
+                "sidebar-resize-collapse",
                 "folder-toggle",
                 "result-preview",
                 "file-reference",

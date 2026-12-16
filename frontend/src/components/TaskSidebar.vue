@@ -10,6 +10,7 @@ const props = defineProps<{
   tasks: TaskSummary[];
   selectedId: string | null;
   drawer: boolean;
+  collapsed?: boolean;
   busy: boolean;
   onDelete: (task: TaskSummary) => Promise<boolean>;
 }>();
@@ -101,25 +102,25 @@ defineExpose({ focusSearch, clearFilter });
         <strong>AgentOS</strong>
         <button
           class="icon-btn"
-          title="收起任务列表"
-          aria-label="收起任务列表"
-          @click="$emit('close')"
-        >
-          <Close v-if="drawer" /><Fold v-else />
-        </button>
-        <button
-          class="icon-btn"
           title="搜索会话 (Ctrl K)"
           aria-label="搜索会话"
           @click="focusSearch"
         >
           <Search />
         </button>
+        <button
+          class="icon-btn"
+          title="收起任务列表"
+          aria-label="收起任务列表"
+          @click="$emit('close')"
+        >
+          <Close v-if="drawer" /><Fold v-else />
+        </button>
       </template>
     </header>
 
     <button
-      :id="drawer ? undefined : 'new-task'"
+      :id="drawer || collapsed ? undefined : 'new-task'"
       class="action"
       :aria-current="!selectedId ? 'page' : undefined"
       @click="$emit('create')"
@@ -228,8 +229,6 @@ strong {
   font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.025em;
-}
-strong {
   margin-right: auto;
 }
 time {

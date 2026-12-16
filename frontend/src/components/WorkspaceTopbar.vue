@@ -19,7 +19,7 @@ defineEmits<{
 </script>
 
 <template>
-  <header class="topbar">
+  <header class="topbar" :class="{ creating }">
     <button
       v-if="showNavigation"
       class="icon-btn"
@@ -39,7 +39,6 @@ defineEmits<{
         {{ task.provider }} / {{ task.model }}
       </span>
     </template>
-    <strong v-else-if="showNavigation">AgentOS</strong>
     <div class="actions">
       <button
         v-if="showNavigation && !creating"
@@ -73,9 +72,14 @@ defineEmits<{
 }
 .topbar {
   min-height: var(--bar);
-
   padding: 0 22px;
   gap: 14px;
+}
+.topbar.creating {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
 }
 #task-status {
   gap: 7px;

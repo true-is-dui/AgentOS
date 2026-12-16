@@ -6,6 +6,7 @@ import { Close, Loading } from "@element-plus/icons-vue";
 import TaskForm from "@/components/TaskForm.vue";
 import FilePreviewDialog from "@/components/FilePreviewDialog.vue";
 import TaskInspector from "@/components/TaskInspector.vue";
+import SidebarPane from "@/components/SidebarPane.vue";
 import TaskSidebar from "@/components/TaskSidebar.vue";
 import TaskWorkspace from "@/components/TaskWorkspace.vue";
 import WorkspaceTopbar from "@/components/WorkspaceTopbar.vue";
@@ -119,7 +120,7 @@ onUnmounted(() => {
 <template>
   <ElConfigProvider :locale="zhCn">
     <div class="app-shell">
-      <aside v-if="showSidebar" class="navigation" aria-label="任务导航">
+      <SidebarPane v-if="!mobile" :collapsed="hideSidebar">
         <TaskSidebar
           ref="sidebar"
           :tasks="tasks"
@@ -127,11 +128,12 @@ onUnmounted(() => {
           :on-delete="deleteTask"
           :selected-id="activeId"
           :drawer="false"
+          :collapsed="hideSidebar"
           @create="openCreate"
           @select="chooseTask"
           @close="hideSidebar = true"
         />
-      </aside>
+      </SidebarPane>
       <main id="main-content">
         <WorkspaceTopbar
           v-if="!creating || !showSidebar"
@@ -250,17 +252,13 @@ onUnmounted(() => {
   height: 100dvh;
   overflow: hidden;
 }
-.navigation {
-  width: clamp(236px, 18.6vw, 288px);
-  flex: none;
-  border-right: 1px solid var(--line);
-}
 .workspace {
   width: clamp(296px, 23vw, 365px);
   flex: none;
   border-left: 1px solid var(--line);
 }
 main {
+  position: relative;
   min-width: 0;
   flex: 1;
   display: flex;
