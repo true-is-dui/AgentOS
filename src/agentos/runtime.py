@@ -441,7 +441,11 @@ class RunService:
             while True:
                 self.streaming_text.pop(task_id, None)
                 async for mode, chunk in graph.astream(
-                    value, self.config(task_id), stream_mode=["messages", "updates"]
+                    value,
+                    self.config(task_id),
+                    stream_mode=["messages", "updates"],
+                    # 工具修改文件前必须保存模型给出的调用 ID，重启后才能复用操作记录。
+                    durability="sync",
                 ):
                     if mode == "messages":
                         msg, meta = chunk

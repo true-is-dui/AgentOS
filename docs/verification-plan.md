@@ -43,6 +43,8 @@
 
 记录任务 ID、工具调用 ID、退出位置、操作状态、源和目标文件指纹、实际修改次数与恢复耗时。用测试程序独立记录实际修改，避免只看最终文件漏掉同内容重复写入。文件移动检查源和目标两端。PDF 重放对照首次提交的指纹，内容验收另看正文。分别报告正确恢复次数、重复修改次数和冲突拦截次数。
 
+跨轮恢复单独统计。首轮写入报告，第二轮用相同工具调用 ID 覆盖同一路径，在文件已替换、结果尚未登记时终止进程。若重启后模型重新决定写入，测试模型将返回新的调用 ID。检查首轮消息与操作保持完整、两轮各写入一次、恢复后未再次替换文件，并核对模型调用总数。
+
 ## 实验三　连续改口、主动澄清与界面恢复
 
 - **连续改口**。在同一轮推理中依次要求中文报告、增加依赖分析、用部署说明替换依赖分析。断言三条消息按序进入下一轮输入且各出现一次。单独验收产物语言及章节，分别报告送达和遵循结果。
@@ -77,6 +79,7 @@
 uv run ruff check .
 AGENTOS_EVIDENCE_DIR=test-results/control uv run pytest -q tests/test_runtime.py --junitxml=test-results/control/junit.xml
 uv run python scripts/fault_injection.py --repeats 3 --output test-results/fault-injection
+uv run python scripts/fault_injection.py --revision --repeats 3 --output test-results/turn-recovery
 npm --prefix frontend run build
 uv run python scripts/browser_regression.py --output test-results/browser-regression
 uv run python scripts/plot_evidence.py

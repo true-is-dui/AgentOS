@@ -13,13 +13,13 @@ import time
 from pathlib import Path
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
 from agentos.config import Settings
 from agentos.demo import seed
-from agentos.runtime import RunService
+from agentos.runtime import RunService, _turn_message
 from agentos.store import Store
 from agentos.workspace import digest
 
@@ -28,11 +28,14 @@ CALLS = {
     "write": ("write_file", {"path": "reports/result.txt", "content": "恢复后的中文报告"}),
     "pdf": ("render_pdf", {"source": "reports/source.md", "destination": "reports/result.pdf"}),
 }
+FIRST_REPORT = "首轮报告"
+REVISED_REPORT = FIRST_REPORT + "，补充库存风险"
 STAGES = ["before_prepare", "prepared", "file_changed", "completed", "external_change"]
 
 
 class RecoveryModel(BaseChatModel):
     operation: str
+    call_id: str
 
     @property
     def _llm_type(self):
@@ -45,12 +48,21 @@ class RecoveryModel(BaseChatModel):
         raise NotImplementedError
 
     async def _agenerate(self, messages, **kwargs):
-        name, args = CALLS[self.operation]
+        if self.operation == "revision":
+            # 两轮故意复用相同调用 ID 和路径，以验证操作记录按轮次隔离。
+            first = sum(m.type == "human" for m in messages) == 1
+            name = "write_file"
+            args = {
+                "path": "reports/result.txt",
+                "content": FIRST_REPORT if first else REVISED_REPORT,
+            }
+        else:
+            name, args = CALLS[self.operation]
         message = (
             AIMessage(content="完成")
-            if any(m.type == "tool" for m in messages)
+            if messages[-1].type == "tool"
             else (
-                AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": "file-call"}])
+                AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": self.call_id}])
             )
         )
         return ChatResult(generations=[ChatGeneration(message=message)])
@@ -64,14 +76,18 @@ async def worker(root: Path, operation: str, stage: str, resume: bool):
             Settings(data_dir=root, _env_file=None),
             store,
             saver,
-            lambda: RecoveryModel(operation=operation),
+            lambda: RecoveryModel(
+                operation=operation,
+                call_id="new-call" if resume and operation == "revision" else "file-call",
+            ),
         )
         await service.recover()
         if not resume:
 
             def gate(position):
                 if position == ("prepared" if stage == "external_change" else stage):
-                    (root / "gate.json").write_text(
+                    marker = root / "gate.tmp"
+                    marker.write_text(
                         json.dumps(
                             {
                                 "position": position,
@@ -82,6 +98,7 @@ async def worker(root: Path, operation: str, stage: str, resume: bool):
                         ),
                         encoding="utf-8",
                     )
+                    marker.replace(root / "gate.json")
                     signal.pause()
 
             prepare, finish = store.prepare, store.finish
@@ -96,9 +113,19 @@ async def worker(root: Path, operation: str, stage: str, resume: bool):
                 finish(*args, **kwargs)
                 gate("completed")
 
-            store.prepare, store.finish = gated_prepare, gated_finish
-            store.create("fault-task", "验证受控文件恢复")
-            service._launch("fault-task", {"messages": [HumanMessage(content="执行文件操作")]})
+            goal = "生成首轮报告" if operation == "revision" else "验证受控文件恢复"
+            store.create("fault-task", goal)
+            if operation != "revision":
+                store.prepare, store.finish = gated_prepare, gated_finish
+            service._launch("fault-task", {"messages": [_turn_message("fault-task", 1, goal)]})
+            if operation == "revision":
+                await service.workers["fault-task"]
+                first = await service.detail("fault-task")
+                assert first["status"] == "completed"
+                assert service.workspace("fault-task").read("reports/result.txt") == FIRST_REPORT
+                (root / "first.json").write_text(json.dumps(first, ensure_ascii=False, indent=2))
+                store.prepare, store.finish = gated_prepare, gated_finish
+                await service.start_turn("fault-task", 1, "在原报告补充库存风险")
         else:
             await service.continue_task("fault-task")
         try:
@@ -116,7 +143,8 @@ class FileObserver:
     def __init__(self, directory: Path):
         libc = ctypes.CDLL(None, use_errno=True)
         self.fd = libc.inotify_init1(os.O_NONBLOCK | os.O_CLOEXEC)
-        if self.fd < 0 or libc.inotify_add_watch(self.fd, os.fsencode(directory), 0x80) < 0:
+        # 同一路径连续替换时，两次移入之间的临时文件移出事件可防止通知合并。
+        if self.fd < 0 or libc.inotify_add_watch(self.fd, os.fsencode(directory), 0xC0) < 0:
             raise OSError(ctypes.get_errno(), "无法启动文件变化观察")
 
     def drain(self):
@@ -130,7 +158,8 @@ class FileObserver:
             while offset < len(data):
                 wd, mask, cookie, length = struct.unpack_from("iIII", data, offset)
                 name = data[offset + 16 : offset + 16 + length].split(b"\0")[0].decode()
-                events.append({"watch": wd, "mask": mask, "cookie": cookie, "name": name})
+                if mask & 0x80:
+                    events.append({"watch": wd, "mask": mask, "cookie": cookie, "name": name})
                 offset += 16 + length
         return events
 
@@ -170,18 +199,23 @@ def trial(root: Path, operation: str, stage: str):
             assert process.returncode == -signal.SIGKILL
             gate = json.loads((root / "gate.json").read_text())
             killed = {"source": digest(workspace / "tmp/debug.log"), "target": digest(target)}
+            initial_mutations = observer.drain()
             if stage == "external_change":
                 target.write_text("外部修改必须保留")
             started = time.monotonic()
             subprocess.run([*command, "--resume"], check=True, timeout=30, stdout=log, stderr=log)
             seconds = time.monotonic() - started
-            mutations = observer.drain()
+            resumed_mutations = observer.drain()
+            mutations = initial_mutations + resumed_mutations
             detail = json.loads((root / "detail.json").read_text())
             after = {"source": digest(workspace / "tmp/debug.log"), "target": digest(target)}
             conflict = stage == "external_change"
+            revision = operation == "revision"
+            model_calls = sum(e["kind"] == "model_started" for e in detail["events"])
             checks = {
+                "model_calls": model_calls == (4 if revision else 1 if conflict else 2),
                 "status": detail["status"] == ("failed" if conflict else "completed"),
-                "mutation_count": len(mutations) == (0 if conflict else 1),
+                "mutation_count": len(mutations) == (2 if revision else 0 if conflict else 1),
                 "result": target.read_text() == "外部修改必须保留"
                 if conflict
                 else (
@@ -196,7 +230,25 @@ def trial(root: Path, operation: str, stage: str):
                 "move_source": operation != "move"
                 or (after["source"] == before["source"] if conflict else after["source"] is None),
             }
+            if revision:
+                first = json.loads((root / "first.json").read_text())
+                checks.update(
+                    first_preserved=detail["turns"][:1] == first["turns"]
+                    and detail["operations"][:1] == first["operations"]
+                    and [m for m in detail["messages"] if m["turn_no"] == 1] == first["messages"],
+                    distinct_operations=[
+                        (op["turn_no"], op["call_id"], op["status"]) for op in detail["operations"]
+                    ]
+                    == [(1, "file-call", "completed"), (2, "file-call", "completed")],
+                    second_write=gate["operation"]["turn_no"] == 2
+                    and gate["operation"]["status"] == "prepared"
+                    and target.read_text() == REVISED_REPORT
+                    and killed == after
+                    and not resumed_mutations,
+                )
             return {
+                "model_calls": model_calls,
+                "resumed_mutations": resumed_mutations,
                 "operation": operation,
                 "stage": stage,
                 "checks": checks,
@@ -222,8 +274,9 @@ def trial(root: Path, operation: str, stage: str):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--worker", type=Path)
-    parser.add_argument("--operation", choices=CALLS)
+    parser.add_argument("--operation", choices=[*CALLS, "revision"])
     parser.add_argument("--stage", choices=STAGES)
+    parser.add_argument("--revision", action="store_true", help="仅验证第二轮覆盖报告后的恢复")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--output", type=Path, default=Path("test-results/fault-injection"))
@@ -233,8 +286,8 @@ def main():
         return
     args.output.mkdir(parents=True, exist_ok=True)
     results = []
-    for operation in CALLS:
-        for stage in STAGES:
+    for operation in ["revision"] if args.revision else CALLS:
+        for stage in ["file_changed"] if args.revision else STAGES:
             for repeat in range(args.repeats):
                 result = trial(args.output / f"{operation}-{stage}-{repeat + 1}", operation, stage)
                 results.append(result)
