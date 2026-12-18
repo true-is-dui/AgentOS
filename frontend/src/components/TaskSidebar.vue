@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from "vue";
-import { ElDialog } from "element-plus";
-import { Close, Delete, Fold, EditPen, Search } from "@element-plus/icons-vue";
+import { computed, nextTick, ref, watch } from "vue";
+import { ElDialog, ElInput } from "element-plus";
+import { Close, Delete, Edit, Fold, EditPen, Search } from "@element-plus/icons-vue";
+import { agentOsApi } from "@/api/client";
 import type { TaskSummary } from "@/types/api";
 import { STATUS_NAMES, formatTime } from "@/utils/format";
 import TaskStatusIcon from "./TaskStatusIcon.vue";
@@ -12,6 +13,7 @@ const props = defineProps<{
   drawer: boolean;
   collapsed?: boolean;
   busy: boolean;
+  onRename: (task: TaskSummary, title: string) => Promise<boolean>;
   onDelete: (task: TaskSummary) => Promise<boolean>;
 }>();
 
@@ -20,27 +22,67 @@ const searching = ref(false);
 const target = ref<TaskSummary>();
 const failure = ref("");
 
-async function confirmDelete() {
+const renaming = ref(false);
+const title = ref("");
+const titleInput = ref<InstanceType<typeof ElInput>>();
+
+function openDialog(task: TaskSummary, action: "rename" | "delete") {
+  failure.value = "";
+  renaming.value = action === "rename";
+  title.value = task.title ?? task.goal.slice(0, 80);
+  target.value = task;
+}
+
+function onEnter(event: Event) {
+  if (event instanceof KeyboardEvent && !event.isComposing) confirm();
+}
+
+async function confirm() {
   if (!target.value || props.busy) return;
   try {
-    if (await props.onDelete(target.value)) target.value = undefined;
+    if (renaming.value && !title.value.trim()) return;
+    const done = renaming.value
+      ? await props.onRename(target.value, title.value.trim())
+      : await props.onDelete(target.value);
+    if (done) target.value = undefined;
   } catch (error) {
-    failure.value = error instanceof Error ? error.message : "删除失败，请重试";
+    failure.value = error instanceof Error ? error.message : "操作失败，请重试";
   }
 }
 
 const query = ref("");
 const search = ref<HTMLInputElement>();
 
-const matches = computed(() => {
-  const term = query.value.trim().toLowerCase();
-  if (!term) return props.tasks;
-  return props.tasks.filter((task) =>
-    [task.goal, task.model, STATUS_NAMES[task.status]].some((field) =>
-      field?.toLowerCase().includes(term),
-    ),
-  );
+const term = computed(() => query.value.trim().toLowerCase());
+const hits = ref(new Set<string>());
+const searchError = ref(false);
+const pending = ref(false);
+
+watch([term, () => props.tasks], ([keyword], [previous], onCleanup) => {
+  if (keyword !== previous) hits.value.clear();
+  searchError.value = false;
+  pending.value = !!keyword;
+  if (!keyword) return;
+  let cancelled = false;
+  const timer = window.setTimeout(async () => {
+    try {
+      const ids = await agentOsApi.searchTasks(keyword);
+      if (!cancelled) hits.value = new Set(ids);
+    } catch {
+      if (!cancelled) searchError.value = true;
+    } finally {
+      if (!cancelled) pending.value = false;
+    }
+  }, 120);
+  onCleanup(() => {
+    cancelled = true;
+    window.clearTimeout(timer);
+  });
 });
+
+const matches = computed(() =>
+  props.tasks.filter((task) => hits.value.has(task.id) || STATUS_NAMES[task.status].includes(term.value)),
+);
 
 const day = new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric" });
 const time = new Intl.DateTimeFormat("zh-CN", {
@@ -90,7 +132,7 @@ defineExpose({ focusSearch, clearFilter });
           v-model="query"
           type="text"
           placeholder="搜索会话"
-          aria-label="搜索任务、模型或状态"
+          aria-label="搜索标题、消息、模型或状态"
           @keydown.esc.stop="clearFilter"
         />
         <button class="icon-btn" aria-label="关闭搜索" @click="clearFilter">
@@ -129,7 +171,8 @@ defineExpose({ focusSearch, clearFilter });
     </button>
 
     <nav id="task-list" aria-label="任务列表">
-      <p v-if="!matches.length" class="empty">
+      <p v-if="searchError" class="empty" role="alert">搜索失败，请重试</p>
+      <p v-else-if="!matches.length && !pending" class="empty">
         {{ query.trim() ? "没有匹配的任务" : "运行过的任务会出现在这里" }}
       </p>
       <section v-for="group in groups" :key="group.date">
@@ -140,6 +183,7 @@ defineExpose({ focusSearch, clearFilter });
             :aria-current="task.id === selectedId ? 'true' : undefined"
             :title="
               [
+                ...(task.title ? [task.title] : []),
                 task.goal,
                 STATUS_NAMES[task.status],
                 task.model,
@@ -150,8 +194,17 @@ defineExpose({ focusSearch, clearFilter });
           >
             <TaskStatusIcon v-if="task.status !== 'completed'" :status="task.status" />
             <span class="sr-only">{{ STATUS_NAMES[task.status] }}</span>
-            <span class="subject">{{ task.goal }}</span>
+            <span class="subject">{{ task.title || task.goal }}</span>
             <time :datetime="task.updated_at">{{ time.format(new Date(task.updated_at)) }}</time>
+          </button>
+          <button
+            class="icon-btn rename"
+            title="重命名会话"
+            aria-label="重命名会话"
+            :disabled="busy"
+            @click="openDialog(task, 'rename')"
+          >
+            <Edit />
           </button>
           <button
             class="icon-btn remove"
@@ -160,10 +213,7 @@ defineExpose({ focusSearch, clearFilter });
             :title="
               task.status === 'running' || task.status === 'stopping' ? '请先停止运行' : '删除会话'
             "
-            @click="
-              failure = '';
-              target = task;
-            "
+            @click="openDialog(task, 'delete')"
           >
             <Delete />
           </button>
@@ -173,15 +223,28 @@ defineExpose({ focusSearch, clearFilter });
     <ElDialog
       append-to-body
       :model-value="!!target"
-      title="删除会话？"
+      :title="renaming ? '重命名会话' : '删除会话？'"
+      @opened="titleInput?.select()"
       width="410px"
       :close-on-click-modal="false"
       :close-on-press-escape="!busy"
       :show-close="!busy"
       @update:model-value="target = undefined"
     >
-      <p class="delete-goal">{{ target?.goal }}</p>
-      <p>此会话的全部消息、运行记录和工作区文件将永久删除。</p>
+      <ElInput
+        v-if="renaming"
+        ref="titleInput"
+        v-model="title"
+        aria-label="会话标题"
+        maxlength="80"
+        :disabled="busy"
+        @keydown.enter="onEnter"
+      />
+      <template v-else>
+        <p v-if="target?.title" class="delete-goal">{{ target.title }}</p>
+        <p class="delete-goal">{{ target?.goal }}</p>
+        <p>此会话的全部消息、运行记录和工作区文件将永久删除。</p>
+      </template>
       <p v-if="failure" class="failure" role="alert">{{ failure }}</p>
       <template #footer>
         <button class="btn" :disabled="busy" @click="target = undefined">
@@ -190,10 +253,11 @@ defineExpose({ focusSearch, clearFilter });
         <button
           v-if="tasks.some((item) => item.id === target?.id)"
           class="btn confirm"
-          :disabled="busy"
-          @click="confirmDelete"
+          :class="{ danger: !renaming }"
+          :disabled="busy || (renaming && !title.trim())"
+          @click="confirm"
         >
-          删除
+          {{ renaming ? "保存" : "删除" }}
         </button>
       </template>
     </ElDialog>
@@ -313,21 +377,28 @@ time {
 .row {
   position: relative;
 }
+.rename,
 .remove {
   position: absolute;
   right: 5px;
   top: 3px;
+}
+.rename {
+  right: 37px;
 }
 .remove:enabled:hover {
   background: #fee9e8;
   color: var(--danger);
 }
 .row time {
+  min-width: 52px;
+  text-align: right;
   visibility: hidden;
 }
 @media (hover: hover) {
-  .row:not(:hover, :focus-within) .remove {
+  .row:not(:hover, :focus-within) .icon-btn {
     opacity: 0;
+    pointer-events: none;
   }
   .row:not(:hover, :focus-within) time {
     visibility: visible;
@@ -347,12 +418,15 @@ time {
   margin-top: 12px;
 }
 .btn.confirm {
-  background: var(--danger);
+  background: #222;
   color: white;
   border: 0;
   margin-left: 9px;
 }
-.btn.confirm:enabled:hover {
+.btn.confirm.danger {
+  background: var(--danger);
+}
+.btn.confirm.danger:enabled:hover {
   background: #a52525;
 }
 </style>

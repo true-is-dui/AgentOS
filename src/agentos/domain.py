@@ -30,6 +30,10 @@ class CreateTask(BaseModel):
     goal: Text
 
 
+class RenameTask(BaseModel):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+
+
 class StartTurn(BaseModel):
     after_turn: int = Field(ge=1)
     text: Text

@@ -134,11 +134,11 @@ export function useAgentOs() {
     }
   }
 
-  async function deleteTask(task: TaskSummary) {
+  async function editTask(action: () => Promise<unknown>) {
     if (busy.value) return false;
     busy.value = true;
     try {
-      await agentOsApi.deleteTask(task);
+      await action();
       return true;
     } catch (error) {
       throw new Error(toErrorMessage(error));
@@ -205,7 +205,9 @@ export function useAgentOs() {
     clearError,
     selectTask,
     createTask,
-    deleteTask,
+    deleteTask: (task: TaskSummary) => editTask(() => agentOsApi.deleteTask(task)),
+    renameTask: (task: TaskSummary, title: string) =>
+      editTask(() => agentOsApi.renameTask(task.id, title)),
     stopCurrentTask,
     submitMessage,
     submitAnswer,

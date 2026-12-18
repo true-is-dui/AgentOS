@@ -10,7 +10,7 @@ from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
 from agentos.config import Settings
 from agentos.demo import DEMO_PROMPT
-from agentos.domain import AnswerRequest, Conflict, CreateTask, StartTurn, SteerRequest
+from agentos.domain import AnswerRequest, Conflict, CreateTask, RenameTask, StartTurn, SteerRequest
 from agentos.runtime import RunService
 from agentos.store import Store
 
@@ -89,6 +89,16 @@ def create_app(settings: Settings | None = None, model_factory=None, tool_factor
     @app.post("/api/tasks", status_code=201)
     async def create(body: CreateTask, request: Request):
         return await request.app.state.service.create(body.goal, body.selection)
+
+    @app.get("/api/tasks/search")
+    async def search_tasks(q: str, request: Request) -> list[str]:
+        """按标题、模型或各轮用户输入查找会话 ID。"""
+        return request.app.state.service.store.search_tasks(q)
+
+    @app.patch("/api/tasks/{task_id}")
+    async def rename(task_id: str, body: RenameTask, request: Request):
+        """修改会话标题，保留原始目标和运行时间。"""
+        return request.app.state.service.store.rename_task(task_id, body.title)
 
     @app.get("/api/tasks/{task_id}")
     async def detail(task_id: str, request: Request):

@@ -30,6 +30,25 @@ def test_api_validation_task_creation_and_file_isolation(tmp_path):
         assert client.post(f"/api/tasks/{task_id}/steer", json={"text": "新增"}).status_code == 409
 
 
+def test_rename_and_search_preserve_conversation(tmp_path):
+    settings = Settings(data_dir=tmp_path, _env_file=None)
+    with TestClient(create_app(settings)) as client:
+        store = client.app.state.service.store
+        client.portal.call(store.create, "first", "最初的目标")
+        client.portal.call(store.add_steer, "first", "保留 PDF")
+        original = client.get("/api/tasks").json()[0]
+        for title in ("  ", "长" * 81):
+            assert client.patch("/api/tasks/first", json={"title": title}).status_code == 422
+        assert client.patch("/api/tasks/unknown", json={"title": "标题"}).status_code == 404
+        response = client.patch("/api/tasks/first", json={"title": "  版本核对  "})
+        assert response.json()["title"] == "版本核对"
+        assert client.get("/api/tasks").json() == [original | {"title": "版本核对"}]
+    with TestClient(create_app(settings)) as client:
+        for query in ("版本核对", "最初", "pdf"):
+            assert client.get("/api/tasks/search", params={"q": query}).json() == ["first"]
+        assert client.get("/api/tasks/search?q=%25").json() == []
+
+
 def test_unconfigured_model_has_actionable_error(tmp_path):
     with TestClient(create_app(Settings(data_dir=tmp_path, _env_file=None))) as client:
         response = client.post("/api/tasks", json={"goal": "测试"})

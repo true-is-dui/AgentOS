@@ -54,7 +54,64 @@ paths:
           content:
             application/json:
               schema: {}
+  /api/tasks/search:
+    get:
+      summary: Search Tasks
+      description: 按标题、模型或各轮用户输入查找会话 ID。
+      operationId: search_tasks_api_tasks_search_get
+      parameters:
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Q
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                title: Response Search Tasks Api Tasks Search Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/tasks/{task_id}:
+    patch:
+      summary: Rename
+      description: 修改会话标题，保留原始目标和运行时间。
+      operationId: rename_api_tasks__task_id__patch
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Task Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameTask'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
     get:
       summary: Detail
       operationId: detail_api_tasks__task_id__get
@@ -400,6 +457,17 @@ components:
       - deepseek
       - openai
       title: Provider
+    RenameTask:
+      properties:
+        title:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Title
+      type: object
+      required:
+      - title
+      title: RenameTask
     StartTurn:
       properties:
         after_turn:

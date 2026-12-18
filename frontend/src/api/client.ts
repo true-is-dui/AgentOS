@@ -51,6 +51,17 @@ export const agentOsApi = {
     return requestJson<AppConfig>("/api/config");
   },
 
+  searchTasks(query: string): Promise<string[]> {
+    return requestJson<string[]>("/api/tasks/search?q=" + encodeURIComponent(query));
+  },
+
+  renameTask(taskId: string, title: string): Promise<TaskSummary> {
+    return requestJson<TaskSummary>("/api/tasks/" + encodeURIComponent(taskId), {
+      method: "PATCH",
+      body: JSON.stringify({ title }),
+    });
+  },
+
   async deleteTask(task: TaskSummary): Promise<void> {
     const response = await fetch(
       `/api/tasks/${encodeURIComponent(task.id)}?turn_no=${task.turn_no}`,

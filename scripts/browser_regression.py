@@ -131,7 +131,7 @@ def exercise(url, output):
         expect(page.locator("#question-panel")).to_have_count(0)
         expect(page.locator("#task-goal")).to_have_text("明确读取 README.md，无需提问")
         page.keyboard.press("Control+k")
-        search = page.get_by_role("textbox", name="搜索任务、模型或状态")
+        search = page.get_by_role("textbox", name="搜索标题、消息、模型或状态")
         expect(search).to_be_focused()
         search.fill("等待确认")
         expect(page.locator(".task-item")).to_have_count(1)
@@ -299,9 +299,24 @@ def exercise(url, output):
         expect(search).to_be_focused()
         search.fill("明确读取")
         expect(page.locator(".task-item")).to_have_count(1)
+        for term in ("报告依据是什么", "同步更新 pdf", "仅清理 tmp"):
+            search.fill(term)
+            expect(page.locator(".task-item")).to_contain_text("整理资料并询问清理范围")
         search.press("Escape")
-        page.locator(".task-item").filter(has_text="整理资料并询问清理范围").click()
-        row = page.locator(".row").filter(has_text="整理资料并询问清理范围")
+        original = page.locator(".row").filter(has_text="整理资料并询问清理范围")
+        original.hover()
+        original.get_by_role("button", name="重命名会话").click()
+        title = page.get_by_role("textbox", name="会话标题")
+        title.fill("资料修订")
+        title.press("Enter")
+        row = page.locator(".row").filter(has_text="资料修订")
+        expect(row).to_be_visible()
+        page.keyboard.press("Control+k")
+        search.fill("资料修订")
+        expect(page.locator(".task-item")).to_have_count(1)
+        search.press("Escape")
+        row.locator(".task-item").click()
+        expect(page.locator("#task-goal")).to_contain_text("整理资料并询问清理范围")
         row.hover()
         remove = row.get_by_role("button", name="删除会话")
         remove.click()
@@ -329,6 +344,7 @@ def exercise(url, output):
             "mode": "deterministic-model",
             "task_ids": [first, second],
             "checks": [
+                "rename-and-search-conversation",
                 "delete-conversation",
                 "multi-turn-revision",
                 "turn-log-filter",

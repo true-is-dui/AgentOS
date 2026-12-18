@@ -29,6 +29,7 @@ const {
   selectTask,
   createTask,
   deleteTask,
+  renameTask,
   stopCurrentTask,
   submitMessage,
   submitAnswer,
@@ -129,6 +130,7 @@ onUnmounted(() => {
           :tasks="tasks"
           :busy="busy"
           :on-delete="deleteTask"
+          :on-rename="renameTask"
           :selected-id="activeId"
           :drawer="false"
           :collapsed="hideSidebar"
@@ -216,6 +218,7 @@ onUnmounted(() => {
         :tasks="tasks"
         :busy="busy"
         :on-delete="deleteTask"
+        :on-rename="renameTask"
         :selected-id="activeId"
         drawer
         @create="openCreate"

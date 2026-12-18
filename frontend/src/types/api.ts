@@ -23,6 +23,7 @@ export interface TaskSummary {
   provider: ModelChoice["provider"] | null;
   model: string | null;
   id: string;
+  title: string | null;
   goal: string;
   status: TaskStatus;
   created_at: string;

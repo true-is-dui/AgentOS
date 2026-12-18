@@ -45,7 +45,7 @@ class Store:
         columns = {r["name"] for r in self.db.execute("PRAGMA table_info(tasks)")}
         with self.db:
             self.db.execute("BEGIN")
-            for name in ("provider", "model", "endpoint_id"):
+            for name in ("provider", "model", "endpoint_id", "title"):
                 if name not in columns:
                     self.db.execute(f"ALTER TABLE tasks ADD COLUMN {name} TEXT")
             if "turn_no" not in columns:
@@ -139,6 +139,26 @@ class Store:
 
     def tasks(self) -> list[dict]:
         return [dict(r) for r in self.db.execute("SELECT * FROM tasks ORDER BY created_at DESC")]
+
+    def rename_task(self, task_id: str, title: str) -> dict:
+        with self.db:
+            self.db.execute("UPDATE tasks SET title=? WHERE id=?", (title, task_id))
+            task = self.task(task_id)
+        self._notify(task_id, "task")
+        return task
+
+    def search_tasks(self, query: str) -> list[str]:
+        rows = self.db.execute(
+            """
+            SELECT id FROM tasks WHERE instr(lower(title), :q) OR instr(lower(model), :q)
+            UNION SELECT task_id FROM turns WHERE instr(lower(goal), :q)
+            UNION SELECT task_id FROM steers WHERE instr(lower(text), :q)
+            UNION SELECT task_id FROM events
+                WHERE kind='answer' AND instr(lower(json_extract(data, '$.answer')), :q)
+            """,
+            {"q": query.strip().lower()},
+        )
+        return [row[0] for row in rows]
 
     def delete_task(self, task_id: str) -> None:
         with self.db:
@@ -245,7 +265,7 @@ class Store:
             raise Conflict("本轮已完成，请重新发送以开启下一轮")
         with self.db:
             self._insert_steer(task_id, task["turn_no"], text)
-        self._notify(task_id, "state")
+        self._notify(task_id, "task")
 
     def _insert_steer(self, task_id: str, turn_no: int, text: str) -> None:
         steer_id = str(uuid4())
