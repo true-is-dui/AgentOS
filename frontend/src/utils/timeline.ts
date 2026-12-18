@@ -15,9 +15,16 @@ export interface ToolStep extends ToolCallItem {
   state: "done" | "pending" | "running" | "reused" | "skipped" | "error";
 }
 
+interface ControlEntry {
+  key: string;
+  kind: "control";
+  markers: { label: string; time: string }[];
+  active?: boolean;
+}
+
 type Entry =
   | { key: string; kind: "user" | "agent"; text: string }
-  | { key: string; kind: "control"; label: string; time: string }
+  | ControlEntry
   | { key: string; kind: "steer"; steer: SteerRecord }
   | { key: string; kind: "tools"; steps: ToolStep[] };
 
@@ -68,7 +75,7 @@ export function buildTimeline(task: TaskDetail) {
 function controlEntries(task: TurnHistory) {
   const steers = new Map(task.steers.map((steer) => [steer.id, steer]));
   const entries: { id: number; entry: Entry }[] = [];
-  let stopped = false;
+  let pause: ControlEntry | undefined;
   for (const { id, kind, data, created_at } of task.events) {
     if (kind === "steer_received") {
       const steer = steers.get(String(data.id));
@@ -78,13 +85,24 @@ function controlEntries(task: TurnHistory) {
       }
     }
     if (kind !== "status") continue;
-    const label = data.status === "stopped" ? "已停止运行"
-      : stopped && data.status === "running" ? "继续运行"
-      : stopped && data.status === "waiting" ? "继续等待确认"
-      : "";
-    stopped = data.status === "stopped";
-    if (label) entries.push({ id, entry: { key: "status-" + id, kind: "control", label, time: created_at } });
+    if (data.status === "stopped") {
+      pause = {
+        key: "status-" + id,
+        kind: "control",
+        markers: [{ label: "已停止运行", time: created_at }],
+      };
+      entries.push({ id, entry: pause });
+    } else if (pause) {
+      const label = data.status === "waiting" ? "继续等待确认" : "继续运行";
+      if (data.status === "running" || data.status === "waiting") {
+        const marker = { label, time: created_at };
+        if (entries.at(-1)?.entry === pause) pause.markers.push(marker);
+        else entries.push({ id, entry: { key: "status-" + id, kind: "control", markers: [marker] } });
+      }
+      pause = undefined;
+    }
   }
+  if (pause && task.status === "stopped") pause.active = true;
   for (const steer of steers.values()) {
     entries.push({ id: Number.MAX_SAFE_INTEGER, entry: { key: steer.id, kind: "steer", steer } });
   }

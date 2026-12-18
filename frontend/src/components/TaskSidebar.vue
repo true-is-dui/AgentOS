@@ -69,7 +69,10 @@ watch([term, () => props.tasks], ([keyword], [previous], onCleanup) => {
       const ids = await agentOsApi.searchTasks(keyword);
       if (!cancelled) hits.value = new Set(ids);
     } catch {
-      if (!cancelled) searchError.value = true;
+      if (!cancelled) {
+        hits.value.clear();
+        searchError.value = true;
+      }
     } finally {
       if (!cancelled) pending.value = false;
     }
@@ -81,7 +84,12 @@ watch([term, () => props.tasks], ([keyword], [previous], onCleanup) => {
 });
 
 const matches = computed(() =>
-  props.tasks.filter((task) => hits.value.has(task.id) || STATUS_NAMES[task.status].includes(term.value)),
+  props.tasks.filter((task) =>
+    hits.value.has(task.id) ||
+    [task.title, task.goal, task.model, STATUS_NAMES[task.status]].some((field) =>
+      field?.toLowerCase().includes(term.value),
+    ),
+  ),
 );
 
 const day = new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric" });
@@ -380,18 +388,19 @@ time {
 .rename,
 .remove {
   position: absolute;
-  right: 5px;
+  width: 29px;
+  right: 4px;
   top: 3px;
 }
 .rename {
-  right: 37px;
+  right: 33px;
 }
 .remove:enabled:hover {
   background: #fee9e8;
   color: var(--danger);
 }
 .row time {
-  min-width: 52px;
+  min-width: 46px;
   text-align: right;
   visibility: hidden;
 }

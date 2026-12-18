@@ -102,8 +102,13 @@ function afterSend() {
                   @inspect="following = false"
                 />
                 <div v-else-if="entry.kind === 'control'" class="control">
-                  {{ entry.label }}
-                  <time :datetime="entry.time">{{ formatTime(entry.time) }}</time>
+                  <span v-for="marker in entry.markers" :key="marker.time">
+                    {{ marker.label }}
+                    <time :datetime="marker.time">{{ formatTime(marker.time) }}</time>
+                  </span>
+                  <span v-if="entry.active && task.checkpoint_id" :title="task.checkpoint_id">
+                    检查点 {{ shortId(task.checkpoint_id) }}
+                  </span>
                 </div>
                 <div v-else-if="entry.kind === 'steer'" class="request">
                   <p class="user">{{ entry.steer.text }}</p>
@@ -127,22 +132,13 @@ function afterSend() {
             </div>
             <section v-if="turn.result || turn.reports.length || turn.updates.length" class="result">
               <TaskMarkdown
-                v-if="turn.result"
+                v-if="turn.result || turn.updates.length"
                 :source="turn.result"
+                :updates="turn.updates"
                 :task-id="task.id"
                 :files="task.files"
                 @preview="emit('preview', $event)"
               />
-              <div v-if="turn.updates.length" class="report-updates">
-                <button
-                  v-for="{ file, latest } in turn.updates"
-                  :key="file.path"
-                  @click="emit('preview', file)"
-                >
-                  {{ file.path.slice("reports/".length) }} 已于第 {{ latest }} 轮更新
-                  <span>查看当前版本</span>
-                </button>
-              </div>
               <div v-if="turn.reports.length" class="report-list">
                 <FileRow
                   v-for="file in turn.reports"
@@ -159,9 +155,6 @@ function afterSend() {
           <div v-if="streamingHtml" class="md-prose" v-html="streamingHtml" />
           <div v-if="activeWork && !streamingHtml" class="live" role="status">
             <Loading class="spin" />{{ activeWork }}
-          </div>
-          <div v-if="task.status === 'stopped' && task.checkpoint_id" class="live" role="status">
-            <span :title="task.checkpoint_id">检查点 {{ shortId(task.checkpoint_id) }}</span>
           </div>
           <div v-if="task.error" id="task-error" role="alert"><Warning />{{ task.error }}</div>
           <QuestionPanel
@@ -256,10 +249,19 @@ function afterSend() {
 .control {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
   color: var(--muted);
   font-size: 13px;
   margin-block: 20px;
+}
+.control span + span::before {
+  content: "·";
+  padding-right: 10px;
+}
+.control time {
+  margin-left: 3px;
 }
 .control::before,
 .control::after {
@@ -278,7 +280,6 @@ function afterSend() {
   justify-content: flex-end;
   gap: 12px;
   margin: 5px 5px 0 0;
-  font-size: 12px;
   color: var(--muted);
 }
 .pending {
@@ -292,10 +293,6 @@ function afterSend() {
   color: var(--muted);
   font-size: 14px;
 }
-.live span {
-  font-size: 12px;
-  padding-left: 6px;
-}
 #task-error {
   color: var(--danger);
   white-space: pre-wrap;
@@ -305,23 +302,6 @@ function afterSend() {
 }
 .result > * + * {
   margin-top: 18px;
-}
-.report-updates {
-  display: grid;
-  justify-items: start;
-  gap: 5px;
-  font-size: 13px;
-  color: var(--muted);
-}
-.report-updates button {
-  text-align: left;
-}
-.report-updates span {
-  color: var(--accent);
-  margin-left: 6px;
-}
-.report-updates button:hover span {
-  text-decoration: underline;
 }
 .report-list {
   display: grid;
