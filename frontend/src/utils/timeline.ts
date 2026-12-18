@@ -44,15 +44,24 @@ export function buildTimeline(task: TaskDetail) {
   const writers = new Map<string, number>();
   for (const op of task.operations) {
     turns[op.turn_no - 1].operations.push(op);
-    const path = op.args.destination ?? op.args.path;
-    if (op.status === "completed" && typeof path === "string") writers.set(path, op.turn_no);
+    if (op.target_path) writers.set(op.target_path, op.turn_no);
   }
   for (const file of task.files) {
     if (!file.path.startsWith("reports/")) continue;
     const turn = turns[(writers.get(file.path) ?? 1) - 1];
     if (turn.status === "completed") turn.reports.push(file);
   }
-  return turns.map((turn) => ({ ...turn, ...buildTurn(turn) }));
+  return turns.map((turn) => {
+    const { entries, result } = buildTurn(turn);
+    const written = new Set(turn.operations.map((op) => op.target_path));
+    const updates = [];
+    for (const file of task.files) {
+      const latest = writers.get(file.path);
+      if (!file.path.startsWith("reports/") || !latest || latest <= turn.turn_no) continue;
+      if (written.has(file.path) || result.includes(file.path)) updates.push({ file, latest });
+    }
+    return { ...turn, entries, result, updates };
+  });
 }
 
 // 追加要求按接收时间放回对话。只有从停止状态恢复时才显示继续标记。

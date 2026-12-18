@@ -9,7 +9,7 @@ import {
   ArrowDown,
   ArrowUp,
 } from "@element-plus/icons-vue";
-import type { TaskDetail, WorkspaceFile } from "@/types/api";
+import type { TaskDetail, TaskOperation, WorkspaceFile } from "@/types/api";
 import FileRow from "./FileRow.vue";
 import RunLog from "./RunLog.vue";
 
@@ -18,6 +18,13 @@ defineEmits<{ preview: [file: WorkspaceFile]; close: [] }>();
 
 const tab = ref<"files" | "log">("files");
 const collapsed = ref(new Set<string>());
+const changes = computed(() => {
+  const result = new Map<string, TaskOperation["change"]>();
+  for (const op of props.task.operations) {
+    if (op.target_path) result.set(op.target_path, op.change);
+  }
+  return result;
+});
 const files = computed(() => {
   const folders = new Map<string, WorkspaceFile[]>();
   for (const file of props.task.files) {
@@ -83,6 +90,7 @@ function toggleFolder(path: string) {
             :key="file.path"
             :task-id="task.id"
             :file="file"
+            :change="changes.get(file.path)"
             @preview="$emit('preview', $event)"
           />
         </div>
@@ -93,6 +101,7 @@ function toggleFolder(path: string) {
           :key="file.path"
           :task-id="task.id"
           :file="file"
+          :change="changes.get(file.path)"
           @preview="$emit('preview', $event)"
         />
       </div>

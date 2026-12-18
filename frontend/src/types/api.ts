@@ -88,6 +88,8 @@ export interface WorkspaceFile {
 }
 
 export interface TaskOperation {
+  change?: "created" | "modified" | "moved";
+  target_path?: string;
   turn_no: number;
   call_id: string;
   name: string;

@@ -125,7 +125,7 @@ function afterSend() {
                 />
               </template>
             </div>
-            <section v-if="turn.result || turn.reports.length" class="result">
+            <section v-if="turn.result || turn.reports.length || turn.updates.length" class="result">
               <TaskMarkdown
                 v-if="turn.result"
                 :source="turn.result"
@@ -133,6 +133,16 @@ function afterSend() {
                 :files="task.files"
                 @preview="emit('preview', $event)"
               />
+              <div v-if="turn.updates.length" class="report-updates">
+                <button
+                  v-for="{ file, latest } in turn.updates"
+                  :key="file.path"
+                  @click="emit('preview', file)"
+                >
+                  {{ file.path.slice("reports/".length) }} 已于第 {{ latest }} 轮更新
+                  <span>查看当前版本</span>
+                </button>
+              </div>
               <div v-if="turn.reports.length" class="report-list">
                 <FileRow
                   v-for="file in turn.reports"
@@ -295,6 +305,23 @@ function afterSend() {
 }
 .result > * + * {
   margin-top: 18px;
+}
+.report-updates {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.report-updates button {
+  text-align: left;
+}
+.report-updates span {
+  color: var(--accent);
+  margin-left: 6px;
+}
+.report-updates button:hover span {
+  text-decoration: underline;
 }
 .report-list {
   display: grid;

@@ -401,11 +401,22 @@ class Store:
         self._notify(task_id, "state")
 
     def operations(self, task_id: str) -> list[dict]:
-        return [
-            dict(r) | {"args": json.loads(r["args"])}
-            for r in self.db.execute(
-                "SELECT turn_no,call_id,name,args,status,result FROM operations "
-                "WHERE task_id=? ORDER BY rowid",
-                (task_id,),
-            )
-        ]
+        operations = []
+        rows = self.db.execute(
+            "SELECT turn_no,call_id,name,args,status,result,plan FROM operations "
+            "WHERE task_id=? ORDER BY rowid",
+            (task_id,),
+        )
+        for row in rows:
+            op = dict(row)
+            op["args"] = args = json.loads(op["args"])
+            before = json.loads(op.pop("plan")).get("before", {})
+            path = args.get("destination") or args.get("path")
+            if op["status"] == "completed" and path:
+                op["target_path"] = str(Path(path))
+                if op["name"] == "move_file":
+                    op["change"] = "moved"
+                elif path in before:
+                    op["change"] = "created" if before[path] is None else "modified"
+            operations.append(op)
+        return operations

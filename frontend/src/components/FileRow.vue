@@ -2,10 +2,16 @@
 import { computed } from "vue";
 import { Download } from "@element-plus/icons-vue";
 import { taskFileUrl } from "@/api/client";
-import type { WorkspaceFile } from "@/types/api";
+import type { TaskOperation, WorkspaceFile } from "@/types/api";
 import { fileExtension, formatSize, isPdfFile, isTextFile } from "@/utils/format";
 
-const props = defineProps<{ taskId: string; file: WorkspaceFile; report?: boolean }>();
+const props = defineProps<{
+  taskId: string;
+  file: WorkspaceFile;
+  report?: boolean;
+  change?: TaskOperation["change"];
+}>();
+const changes = { created: "新增", modified: "修改", moved: "移动" };
 defineEmits<{ preview: [file: WorkspaceFile] }>();
 const url = computed(() => taskFileUrl(props.taskId, props.file.path));
 const canPreview = computed(() => isTextFile(props.file.path) || isPdfFile(props.file.path));
@@ -58,7 +64,10 @@ const ext = computed(() => fileExtension(name.value));
         <span class="directory">{{ directory }}</span
         >{{ name }}
       </a>
-      <span class="size">{{ formatSize(file.size) }}</span>
+      <span v-if="change" class="size change" :class="change" :title="formatSize(file.size)">
+        {{ changes[change] }}
+      </span>
+      <span v-else class="size">{{ formatSize(file.size) }}</span>
     </div>
     <a class="icon-btn" :href="url" :download="name" :aria-label="'下载 ' + name" title="下载">
       <Download />
@@ -130,6 +139,18 @@ const ext = computed(() => fileExtension(name.value));
   color: var(--muted);
   white-space: nowrap;
   margin-right: 5px;
+}
+.change {
+  font-weight: 500;
+}
+.created {
+  color: #147449;
+}
+.modified {
+  color: #99600d;
+}
+.moved {
+  color: #4266a4;
 }
 .icon-btn {
   position: relative;

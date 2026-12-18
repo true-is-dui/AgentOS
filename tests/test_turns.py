@@ -43,6 +43,8 @@ async def test_follow_up_and_revision_share_context_and_workspace(tmp_path):
             (1, "call-1"),
             (3, "call-1"),
         ]
+        assert [op["change"] for op in result["operations"]] == ["created", "modified"]
+        assert all(op["target_path"] == path and "plan" not in op for op in result["operations"])
         assert [m["turn_no"] for m in result["messages"]] == [1, 1, 1, 1, 2, 2, 3, 3, 3, 3]
         assert result["metrics"]["model_calls"] == 5
         assert [s.store.metrics(task_id, n)["model_calls"] for n in (1, 2, 3)] == [2, 1, 2]
@@ -143,6 +145,7 @@ def test_single_turn_migration_is_repeatable(tmp_path):
                 dict(turn_no=1, goal="原目标", started_at="a", completed_at="b", status="completed")
             ]
             assert store.operation("old", "id")["result"] == "ok"
+            assert "change" not in store.operations("old")[0]
             assert store.metrics("old", 1)["input_tokens"] == 1
         finally:
             store.close()
