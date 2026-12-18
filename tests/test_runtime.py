@@ -736,7 +736,8 @@ async def test_only_first_mutation_runs_and_next_decision_sees_current_paths(tmp
 
 
 @pytest.mark.parametrize("restart", [True, False])
-async def test_cancel_model_then_resume_with_new_requirements(tmp_path, restart):
+@pytest.mark.parametrize("combined", [True, False])
+async def test_cancel_model_then_resume_with_new_requirements(tmp_path, restart, combined):
     entered = asyncio.Event()
     cancelled = asyncio.Event()
 
@@ -756,10 +757,11 @@ async def test_cancel_model_then_resume_with_new_requirements(tmp_path, restart)
     )
 
     async def resume(service):
-        await service.continue_task(task_id)
+        await service.continue_task(task_id, steer="保留草稿" if combined else None)
         done = await settled(service, task_id)
         assert done["status"] == "completed", done["error"]
         assert len(done["operations"]) == 1
+        assert len(done["steers"]) == 1 and done["steers"][0]["applied_at"]
         assert [m.content for m in model.seen[2] if m.type == "human"] == [
             "整理",
             "追加要求：保留草稿",
@@ -774,7 +776,8 @@ async def test_cancel_model_then_resume_with_new_requirements(tmp_path, restart)
         detail = await settled(service, task_id)
         assert cancelled.is_set() and detail["status"] == "stopped"
         assert sum(e["kind"] == "model_cancelled" for e in detail["events"]) == 1
-        service.store.add_steer(task_id, "保留草稿")
+        if not combined:
+            service.store.add_steer(task_id, "保留草稿")
         if not restart:
             await resume(service)
     if restart:

@@ -96,11 +96,12 @@ export const agentOsApi = {
     );
   },
 
-  continueTask(taskId: string, turnNo: number): Promise<TaskSummary> {
+  continueTask(taskId: string, turnNo: number, text?: string): Promise<TaskSummary> {
     return requestJson<TaskSummary>(
       `/api/tasks/${encodeURIComponent(taskId)}/continue?turn_no=${turnNo}`,
       {
         method: "POST",
+        body: text ? JSON.stringify({ text }) : undefined,
       },
     );
   },

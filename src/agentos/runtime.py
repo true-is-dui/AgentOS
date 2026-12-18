@@ -526,7 +526,13 @@ class RunService:
         }
 
     async def continue_task(
-        self, task_id: str, answer=None, interrupt_id=None, *, turn_no: int | None = None
+        self,
+        task_id: str,
+        answer=None,
+        interrupt_id=None,
+        *,
+        turn_no: int | None = None,
+        steer: str | None = None,
     ):
         async with self.command_lock:
             task = self.store.task(task_id, turn_no)
@@ -537,6 +543,7 @@ class RunService:
                 raise Conflict("任务当前没有等待回答的问题")
             graph = self.graph(task_id)
             state = await graph.aget_state(self.config(task_id))
+            pending = steer is not None or self._pending(task_id, state)
             value = None
             accepted_answer = False
             if state.interrupts:
@@ -547,7 +554,7 @@ class RunService:
                         saved = self._saved_answers(task_id, questions)
                         if saved:
                             value = Command(resume=saved)
-                        elif self._pending(task_id, state):
+                        elif pending:
                             value = self._supersede_questions(task_id, state)
                         else:
                             self.store.transition(task_id, Status.WAITING)
@@ -575,13 +582,13 @@ class RunService:
                 self.store.clear_stop(task_id)
                 if not any(m.id == prompt.id for m in history):
                     value = {"messages": [prompt]}
-                elif (not state.next or state.next == ("model",)) and self._pending(task_id, state):
+                elif (not state.next or state.next == ("model",)) and pending:
                     # Re-enter before_model so a cancelled request sees new instructions.
                     value = {"messages": []}
             if accepted_answer:
                 self.store.accept_answer(task_id, interrupt_id, answer)
             else:
-                self.store.transition(task_id, Status.RUNNING)
+                self.store.transition(task_id, Status.RUNNING, steer=steer)
             self._launch(task_id, value)
 
     async def _snapshot(self, task_id: str) -> tuple[list, list, str | None]:

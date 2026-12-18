@@ -132,9 +132,12 @@ def create_app(settings: Settings | None = None, model_factory=None, tool_factor
         return service.store.task(task_id)
 
     @app.post("/api/tasks/{task_id}/continue")
-    async def continue_task(task_id: str, request: Request, turn_no: int | None = None):
+    async def continue_task(
+        task_id: str, request: Request, turn_no: int | None = None, body: SteerRequest | None = None
+    ):
+        """从检查点继续。若附带新要求，先保存要求再恢复执行。"""
         service = request.app.state.service
-        await service.continue_task(task_id, turn_no=turn_no)
+        await service.continue_task(task_id, turn_no=turn_no, steer=body.text if body else None)
         return service.store.task(task_id)
 
     @app.post("/api/tasks/{task_id}/steer")

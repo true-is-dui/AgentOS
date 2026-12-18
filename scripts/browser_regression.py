@@ -165,6 +165,12 @@ def exercise(url, output):
         expect(page.locator("#task-status")).to_have_text("已停止")
         expect(page.locator("#steer-text")).to_have_value("")
         page.screenshot(path=str(output / "stopped.png"), full_page=True)
+        expect(page.locator("#continue-task")).to_have_text("继续运行")
+        page.locator("#steer-text").fill("保留来源引用")
+        page.get_by_role("button", name="仅追加").click()
+        expect(page.locator("#task-status")).to_have_text("已停止")
+        page.locator("#steer-text").fill("同步更新 PDF")
+        expect(page.locator("#continue-task")).to_have_text("发送并继续")
         page.locator("#continue-task").click()
         expect(page.locator("#task-status")).to_have_text("已完成", timeout=30000)
         expect(page.locator("#steer-history")).to_be_visible()
@@ -232,7 +238,7 @@ def exercise(url, output):
         page.reload()
         expect(page.locator("#messages article")).to_have_count(3)
         expect(page.locator("#messages .result")).to_have_count(3)
-        expect(page.locator("#messages .request")).to_have_count(1)
+        expect(page.locator("#messages .request")).to_have_count(3)
         expect(follow).to_have_value("")
         page.screenshot(path=str(output / "conversation.png"))
         page.locator('[data-turn="3"] .result button').filter(has_text="report.md").click()
@@ -249,7 +255,12 @@ def exercise(url, output):
         expect(page.locator(".op")).to_contain_text("report.md")
         snapshot = page.request.get(f"{url}/api/tasks/{first}").json()
         assert [turn["status"] for turn in snapshot["turns"]] == ["completed"] * 3
-        assert len(snapshot["steers"]) == 1
+        assert [s["text"] for s in snapshot["steers"]] == [
+            "保留归档目录，报告新增依赖分析",
+            "保留来源引用",
+            "同步更新 PDF",
+        ]
+        assert all(s["applied_at"] for s in snapshot["steers"])
         assert len(page.request.get(f"{url}/api/tasks").json()) == 2
         page.set_viewport_size({"width": 390, "height": 844})
         expect(page.locator("#inspector")).to_be_hidden()

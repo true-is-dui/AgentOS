@@ -9,9 +9,9 @@ const props = defineProps<{
   taskId: string;
   status: TaskStatus;
   busy: boolean;
-  onSend: (text: string) => Promise<boolean>;
+  onSend: (text: string, resume: boolean) => Promise<boolean>;
 }>();
-const emit = defineEmits<{ sent: []; stop: []; continue: [] }>();
+const emit = defineEmits<{ sent: []; stop: [] }>();
 const text = useSteerDraft(props.taskId);
 
 const completed = computed(() => props.status === "completed");
@@ -32,10 +32,15 @@ const hint = computed(() => {
   }
 });
 
-async function send() {
+const resumeLabel = computed(() => {
+  if (props.status === "failed") return text.value.trim() ? "发送并重试" : "重试";
+  return text.value.trim() ? "发送并继续" : "继续运行";
+});
+
+async function send(resume = canResume.value) {
   const draft = text.value;
-  if (!draft.trim() || props.busy) return;
-  if (await props.onSend(draft.trim())) {
+  if (props.busy || (!draft.trim() && !resume)) return;
+  if (await props.onSend(draft.trim(), resume)) {
     if (text.value === draft) text.value = "";
     emit("sent");
   }
@@ -51,8 +56,8 @@ async function send() {
     :placeholder="completed ? '继续追问，或交代下一个任务' : '追加要求或调整任务范围'"
     :submit-label="completed ? '发送' : '发送要求'"
     :ready="!busy && !!text.trim()"
-    :hide-send="(canStop || canResume) && !text.trim()"
-    @send="send"
+    :hide-send="canResume || (canStop && !text.trim())"
+    @send="text.trim() && send()"
   >
     <span id="steer-hint">{{ hint }}</span>
     <template #actions>
@@ -69,17 +74,24 @@ async function send() {
       >
         <i />
       </button>
-      <button
-        v-if="canResume"
-        id="continue-task"
-        class="btn"
-        :class="{ primary: !text.trim() }"
-        type="button"
-        :disabled="busy"
-        @click="emit('continue')"
-      >
-        <VideoPlay />{{ status === "failed" ? "重试" : "继续运行" }}
-      </button>
+      <template v-if="canResume">
+        <button
+          v-if="text.trim()"
+          id="steer-submit"
+          type="button"
+          :disabled="busy"
+          @click="send(false)"
+        >仅追加</button>
+        <button
+          id="continue-task"
+          class="btn primary"
+          type="button"
+          :disabled="busy"
+          @click="send(true)"
+        >
+          <VideoPlay />{{ resumeLabel }}
+        </button>
+      </template>
     </template>
   </MessageComposer>
 </template>
@@ -87,6 +99,10 @@ async function send() {
 <style scoped>
 #steer-hint {
   margin: 0 auto 0 6px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .stop.secondary {
   color: var(--ink);

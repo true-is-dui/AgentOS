@@ -30,7 +30,6 @@ const {
   createTask,
   deleteTask,
   stopCurrentTask,
-  continueCurrentTask,
   submitMessage,
   submitAnswer,
 } = useAgentOs();
@@ -184,7 +183,6 @@ onUnmounted(() => {
           :busy="busy"
           :on-send="submitMessage"
           @stop="stopCurrentTask"
-          @continue="continueCurrentTask"
           @answer="submitAnswer($event.interruptId, $event.answer)"
           @preview="preview = $event"
         />

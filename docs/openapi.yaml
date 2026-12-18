@@ -196,6 +196,7 @@ paths:
   /api/tasks/{task_id}/continue:
     post:
       summary: Continue Task
+      description: 从检查点继续。若附带新要求，先保存要求再恢复执行。
       operationId: continue_task_api_tasks__task_id__continue_post
       parameters:
       - name: task_id
@@ -212,6 +213,14 @@ paths:
           - type: integer
           - type: 'null'
           title: Turn No
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/SteerRequest'
+              - type: 'null'
+              title: Body
       responses:
         '200':
           description: Successful Response

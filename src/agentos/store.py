@@ -187,8 +187,12 @@ class Store:
             self._event(task_id, "turn_started", {"goal": text})
         self._notify(task_id, "task")
 
-    def transition(self, task_id: str, status: Status, *, error: str | None = None):
+    def transition(
+        self, task_id: str, status: Status, *, error: str | None = None, steer: str | None = None
+    ):
         with self.db:
+            if steer is not None:
+                self._insert_steer(task_id, self.task(task_id)["turn_no"], steer)
             self.db.execute(
                 "UPDATE tasks SET status=?,error=?,updated_at=? WHERE id=?",
                 (status, error, now(), task_id),
@@ -240,13 +244,16 @@ class Store:
         if task["status"] == Status.COMPLETED:
             raise Conflict("本轮已完成，请重新发送以开启下一轮")
         with self.db:
-            steer_id = str(uuid4())
-            self.db.execute(
-                "INSERT INTO steers(id,task_id,text,received_at,turn_no) VALUES (?,?,?,?,?)",
-                (steer_id, task_id, text, now(), task["turn_no"]),
-            )
-            self._event(task_id, "steer_received", {"id": steer_id, "text": text})
+            self._insert_steer(task_id, task["turn_no"], text)
         self._notify(task_id, "state")
+
+    def _insert_steer(self, task_id: str, turn_no: int, text: str) -> None:
+        steer_id = str(uuid4())
+        self.db.execute(
+            "INSERT INTO steers(id,task_id,text,received_at,turn_no) VALUES (?,?,?,?,?)",
+            (steer_id, task_id, text, now(), turn_no),
+        )
+        self._event(task_id, "steer_received", {"id": steer_id, "text": text})
 
     def steers(self, task_id: str) -> list[dict]:
         return [

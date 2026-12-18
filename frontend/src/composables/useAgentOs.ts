@@ -158,19 +158,14 @@ export function useAgentOs() {
     if (task) return runMutation(() => agentOsApi.stopTask(task.id, task.turn_no));
   }
 
-  function continueCurrentTask() {
-    const task = currentTask.value;
-    if (task) return runMutation(() => agentOsApi.continueTask(task.id, task.turn_no));
-  }
-
-  async function submitMessage(text: string) {
+  async function submitMessage(text: string, resume = false) {
     const task = currentTask.value;
     if (!task) return false;
-    const sent = await runMutation(() =>
-      task.status === "completed"
-        ? agentOsApi.startTurn(task.id, task.turn_no, text)
-        : agentOsApi.steerTask(task.id, task.turn_no, { text }),
-    );
+    const sent = await runMutation(() => {
+      if (resume) return agentOsApi.continueTask(task.id, task.turn_no, text);
+      if (task.status === "completed") return agentOsApi.startTurn(task.id, task.turn_no, text);
+      return agentOsApi.steerTask(task.id, task.turn_no, { text });
+    });
     return Boolean(sent);
   }
 
@@ -212,7 +207,6 @@ export function useAgentOs() {
     createTask,
     deleteTask,
     stopCurrentTask,
-    continueCurrentTask,
     submitMessage,
     submitAnswer,
   };

@@ -16,12 +16,11 @@ const props = defineProps<{
   task: TaskDetail;
   streamingText: string;
   busy: boolean;
-  onSend: (text: string) => Promise<boolean>;
+  onSend: (text: string, resume: boolean) => Promise<boolean>;
 }>();
 
 const emit = defineEmits<{
   stop: [];
-  continue: [];
   answer: [payload: { interruptId: string; answer: string }];
   preview: [file: WorkspaceFile];
 }>();
@@ -185,7 +184,6 @@ function afterSend() {
       :on-send="onSend"
       @sent="afterSend"
       @stop="emit('stop')"
-      @continue="emit('continue')"
     />
   </section>
 </template>
