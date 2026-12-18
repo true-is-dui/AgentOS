@@ -17,6 +17,7 @@ export interface ToolStep extends ToolCallItem {
 
 type Entry =
   | { key: string; kind: "user" | "agent"; text: string }
+  | { key: string; kind: "control"; label: string; time: string }
   | { key: string; kind: "steer"; steer: SteerRecord }
   | { key: string; kind: "tools"; steps: ToolStep[] };
 
@@ -54,15 +55,46 @@ export function buildTimeline(task: TaskDetail) {
   return turns.map((turn) => ({ ...turn, ...buildTurn(turn) }));
 }
 
+// 追加要求按接收时间放回对话。只有从停止状态恢复时才显示继续标记。
+function controlEntries(task: TurnHistory) {
+  const steers = new Map(task.steers.map((steer) => [steer.id, steer]));
+  const entries: { id: number; entry: Entry }[] = [];
+  let stopped = false;
+  for (const { id, kind, data, created_at } of task.events) {
+    if (kind === "steer_received") {
+      const steer = steers.get(String(data.id));
+      if (steer) {
+        entries.push({ id, entry: { key: steer.id, kind: "steer", steer } });
+        steers.delete(steer.id);
+      }
+    }
+    if (kind !== "status") continue;
+    const label = data.status === "stopped" ? "已停止运行"
+      : stopped && data.status === "running" ? "继续运行"
+      : stopped && data.status === "waiting" ? "继续等待确认"
+      : "";
+    stopped = data.status === "stopped";
+    if (label) entries.push({ id, entry: { key: "status-" + id, kind: "control", label, time: created_at } });
+  }
+  for (const steer of steers.values()) {
+    entries.push({ id: Number.MAX_SAFE_INTEGER, entry: { key: steer.id, kind: "steer", steer } });
+  }
+  return entries;
+}
+
 function buildTurn(task: TurnHistory) {
   const results = new Map<string, TaskMessage>();
   for (const message of task.messages) {
     if (message.role === "tool" && message.tool_call_id) results.set(message.tool_call_id, message);
   }
+  const toolEvents = new Map<string, number>();
   const states = new Map<string, ToolStep["state"]>();
   for (const event of task.events) {
     const id = event.data.call_id;
     if (typeof id !== "string") continue;
+    if (event.kind === "tool_started" || event.kind === "tool_skipped") {
+      toolEvents.set(id, event.id);
+    }
     switch (event.kind) {
       case "tool_started":
         states.set(id, "running");
@@ -101,22 +133,42 @@ function buildTurn(task: TurnHistory) {
   }
 
   const entries: Entry[] = [];
-  let steerIndex = 0;
+  const controls = controlEntries(task);
+  const models = task.events.filter((event) => event.kind === "model_finished");
+  let nextControl = 0;
+  let nextModel = 0;
+  function insertBefore(eventId: number) {
+    while (nextControl < controls.length && controls[nextControl].id < eventId) {
+      entries.push(controls[nextControl++].entry);
+    }
+  }
+  const recorded = new Set(task.steers.map((steer) => steer.id));
   task.messages.forEach((message, index) => {
     if (message.role === "tool") return;
     const text = formatMessageContent(message.content).trim();
     const key = String(index);
     if (message.role === "human" || message.role === "user") {
       if (index === 0 && text === task.goal.trim()) return;
-      const steer = task.steers[steerIndex];
-      if (steer && message.id === steer.id) {
-        entries.push({ key: steer.id, kind: "steer", steer });
-        steerIndex++;
-      } else if (text) entries.push({ key, kind: "user", text });
+      if (message.id && recorded.has(message.id)) return;
+      if (text) entries.push({ key, kind: "user", text });
       return;
+    }
+    // 检查点可能没有保存中断前的最后一条模型回复。
+    if (nextControl < controls.length && (message.role === "ai" || message.role === "assistant")) {
+      const names = (message.tool_calls ?? []).map((call) => call.name).join();
+      const content = JSON.stringify(message.content);
+      for (let i = nextModel; i < models.length; i++) {
+        const { data, id } = models[i];
+        if (String(data.tools) !== names || JSON.stringify(data.content) !== content) continue;
+        nextModel = i + 1;
+        insertBefore(id);
+        break;
+      }
     }
     if (text) entries.push({ key, kind: "agent", text });
     for (const call of message.tool_calls ?? []) {
+      const at = toolEvents.get(call.id);
+      if (at !== undefined) insertBefore(at);
       const item = step(call);
       if (item.name === "ask_user" && task.question && !item.result && item.state !== "skipped")
         continue;
@@ -138,11 +190,9 @@ function buildTurn(task: TurnHistory) {
       }
     }
   });
-  // 要求已接收但尚未进入检查点时，也要展示接收与生效时间。
-  for (const steer of task.steers.slice(steerIndex))
-    entries.push({ key: steer.id, kind: "steer", steer });
   const last = entries.at(-1);
   const result = task.status === "completed" && last?.kind === "agent" ? last.text : "";
   if (result) entries.pop();
+  insertBefore(Infinity);
   return { entries, result };
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
-import { Bottom, Loading, VideoPause, Warning } from "@element-plus/icons-vue";
+import { Bottom, Loading, Warning } from "@element-plus/icons-vue";
 import TaskMarkdown from "./TaskMarkdown.vue";
 import CopyResult from "./CopyResult.vue";
 import QuestionPanel from "./QuestionPanel.vue";
@@ -101,6 +101,10 @@ function afterSend() {
                   :steps="entry.steps"
                   @inspect="following = false"
                 />
+                <div v-else-if="entry.kind === 'control'" class="control">
+                  {{ entry.label }}
+                  <time :datetime="entry.time">{{ formatTime(entry.time) }}</time>
+                </div>
                 <div v-else-if="entry.kind === 'steer'" class="request">
                   <p class="user">{{ entry.steer.text }}</p>
                   <div class="receipt">
@@ -146,11 +150,8 @@ function afterSend() {
           <div v-if="activeWork && !streamingHtml" class="live" role="status">
             <Loading class="spin" />{{ activeWork }}
           </div>
-          <div v-if="task.status === 'stopped'" class="live" role="status">
-            <VideoPause />已停止运行
-            <span v-if="task.checkpoint_id" :title="task.checkpoint_id"
-              >检查点 {{ shortId(task.checkpoint_id) }}</span
-            >
+          <div v-if="task.status === 'stopped' && task.checkpoint_id" class="live" role="status">
+            <span :title="task.checkpoint_id">检查点 {{ shortId(task.checkpoint_id) }}</span>
           </div>
           <div v-if="task.error" id="task-error" role="alert"><Warning />{{ task.error }}</div>
           <QuestionPanel
@@ -241,6 +242,26 @@ function afterSend() {
   background: #f2f2f2;
   border-radius: 19px;
   white-space: pre-wrap;
+}
+.control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  margin-block: 20px;
+}
+.control::before,
+.control::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.control time,
+.receipt {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
 }
 .receipt {
   display: flex;

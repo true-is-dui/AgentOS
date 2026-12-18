@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -239,6 +240,12 @@ def exercise(url, output):
         expect(page.locator("#messages article")).to_have_count(3)
         expect(page.locator("#messages .result")).to_have_count(3)
         expect(page.locator("#messages .request")).to_have_count(3)
+        expect(page.locator(".history .control, .history .request")).to_contain_text([
+            "保留归档目录", "已停止运行", "保留来源引用", "同步更新 PDF", "继续运行",
+        ])
+        expect(page.locator(".history .control")).to_have_count(2)
+        precise_time = re.compile(r"\d{2}:\d{2}:\d{2}\.\d{3}")
+        expect(page.locator(".receipt time").first).to_contain_text(precise_time)
         expect(follow).to_have_value("")
         page.screenshot(path=str(output / "conversation.png"))
         page.locator('[data-turn="3"] .result button').filter(has_text="report.md").click()
@@ -246,6 +253,8 @@ def exercise(url, output):
         page.get_by_role("button", name="关闭预览", exact=True).click()
         page.get_by_role("button", name="打开工作区面板").click()
         page.get_by_role("button", name="运行记录").click()
+        expect(page.locator("#event-list time").first).to_have_text(precise_time)
+        expect(page.locator(".log h3")).to_contain_text(["关键事件", "文件操作"])
         selector = page.get_by_role("combobox", name="查看轮次")
         selector.select_option("2")
         expect(page.locator(".op")).to_have_count(0)

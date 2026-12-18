@@ -38,10 +38,10 @@ const reused = computed(
 
 <template>
   <section class="log">
-    <strong v-if="task.turn_no > 1">会话累计</strong>
+    <strong class="totals">会话累计</strong>
     <dl id="metrics">
       <template v-if="!task.provider">
-        <dt>模型</dt>
+        <dt class="wide">模型</dt>
         <dd>未记录</dd>
       </template>
       <dt>模型调用</dt>
@@ -53,7 +53,7 @@ const reused = computed(
       <dt>输出 Token</dt>
       <dd>{{ task.metrics.output_tokens.toLocaleString("zh-CN") }}</dd>
       <template v-if="task.checkpoint_id">
-        <dt>检查点</dt>
+        <dt class="wide">检查点</dt>
         <dd :title="task.checkpoint_id">{{ shortId(task.checkpoint_id, 12) }}</dd>
       </template>
     </dl>
@@ -66,6 +66,24 @@ const reused = computed(
       </select>
       <p v-if="turn">{{ turn.goal }}</p>
     </template>
+    <h3>
+      {{ all ? "全部事件" : "关键事件" }}
+      <button :aria-pressed="all" @click="all = !all">
+        {{ all ? "只看关键事件" : "全部事件 (" + records.length + ")" }}
+      </button>
+    </h3>
+    <div id="event-list">
+      <details v-for="event in events" :key="event.id">
+        <summary>
+          <strong>
+            {{ EVENT_NAMES[event.kind] ?? event.kind }}
+            <time :datetime="event.created_at">{{ formatTime(event.created_at) }}</time>
+          </strong>
+          <p v-if="formatEventSummary(event)">{{ formatEventSummary(event) }}</p>
+        </summary>
+        <pre>{{ JSON.stringify(event.data, null, 2) }}</pre>
+      </details>
+    </div>
     <h3>
       文件操作 <span>{{ operations.length }}</span>
     </h3>
@@ -81,32 +99,14 @@ const reused = computed(
       </strong>
       <p>{{ formatOperationTarget(op) }}</p>
     </div>
-    <h3>
-      {{ all ? "全部事件" : "关键事件" }}
-      <button :aria-pressed="all" @click="all = !all">
-        {{ all ? "只看关键事件" : "全部事件 (" + records.length + ")" }}
-      </button>
-    </h3>
-    <div id="event-list">
-      <details v-for="event in events" :key="event.id">
-        <summary>
-          <strong>
-            {{ EVENT_NAMES[event.kind] ?? event.kind }}
-            <time>{{ formatTime(event.created_at) }}</time>
-          </strong>
-          <p>{{ formatEventSummary(event) }}</p>
-        </summary>
-        <pre>{{ JSON.stringify(event.data, null, 2) }}</pre>
-      </details>
-    </div>
   </section>
 </template>
 
 <style scoped>
 .log {
   overflow: auto;
-  padding: 22px;
-  font-size: 13px;
+  padding: 18px;
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 select {
@@ -121,8 +121,22 @@ select {
 }
 dl {
   display: grid;
-  gap: 7px;
-  grid-template-columns: 1fr auto;
+  gap: 6px 8px;
+  margin-top: 9px;
+  font-size: 13px;
+  grid-template-columns: auto 1fr auto 1fr;
+}
+.wide {
+  grid-column: 1 / 3;
+}
+.wide + dd {
+  grid-column: 3 / 5;
+}
+dd {
+  white-space: nowrap;
+}
+dl dt:nth-of-type(even):not(.wide) {
+  margin-left: 6px;
 }
 dt,
 span,
@@ -130,6 +144,9 @@ time,
 p {
   color: var(--muted);
   font-weight: 400;
+}
+time {
+  font-variant-numeric: tabular-nums;
 }
 time,
 span {
@@ -149,9 +166,9 @@ strong {
 }
 h3 {
   font-size: 14px;
-  margin: 22px 0 11px;
+  margin: 15px 0 11px;
   border-top: 1px solid var(--line);
-  padding-top: 19px;
+  padding-top: 14px;
 }
 strong {
   font-weight: 550;
@@ -167,7 +184,7 @@ button {
 details {
   position: relative;
   border-left: 1px solid var(--line);
-  padding: 0 0 16px 15px;
+  padding: 0 0 13px 13px;
   margin-left: 3px;
 }
 details:last-child {
