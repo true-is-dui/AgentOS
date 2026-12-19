@@ -1,8 +1,10 @@
 # AgentOS
 
-基于 LangGraph 的交互式 Agent 运行管理原型。以[选题报告《2026OS实验课大作业 誓死相信软工》](<docs/2026OS实验课大作业 誓死相信软工.pdf>)为需求依据，支持资料检索与整理、Stop/Continue、运行中追加要求（Steer）、主动澄清（AskUser），以及 Markdown/PDF 报告生成。
+[技术报告](docs/report/AgentOS-技术报告.pdf) · [汇报 PPT](docs/presentation/AgentOS-期末汇报.pdf) · [实验数据](experiments/README.md) · [演示会话](examples/README.md)
 
-[实验数据与图表](experiments/README.md) · [示例会话与报告](examples/README.md) · [验证计划](docs/verification-plan.md) · [验证记录](docs/validation.md)
+基于 LangGraph 的交互式 Agent 运行管理原型。以[选题报告《2026OS实验课大作业 誓死相信软工》](<docs/course/2026OS实验课大作业 誓死相信软工.pdf>)为需求依据，支持资料检索与整理、Stop/Continue、运行中追加要求（Steer）、主动澄清（AskUser），以及 Markdown/PDF 报告生成。
+
+[网页放映版](docs/presentation/presentation.html)可下载后用浏览器离线打开。按 `F` 全屏，按 `N` 查看讲稿。
 
 ## 启动
 
@@ -123,11 +125,14 @@ tests/            真实 LangGraph/SQLite 的确定性测试
 experiments/      正式配对数据、故障试验与统计图
 examples/         可导入会话和报告样例
 scripts/          进程故障、浏览器回归、真实模型对照与证据图表
-docs/             选题报告、需求、架构、验证计划与记录、汇报方案
+docs/             需求、架构、API、验证计划与记录
+  course/         原始选题报告
+  report/         技术报告及 HTML 源文件
+  presentation/   离线网页演示、投影备用 PDF 和汇报提纲
 ```
 
 [需求规格](docs/srs.md)定义验收行为；[架构与调研](docs/architecture.md)解释框架复用、职责边界和恢复语义。完整数据库结构由存储模块和 LangGraph checkpointer 管理，具体 API 由 FastAPI 自动生成。
 
-[验证计划](docs/verification-plan.md)列出控制冲突、文件恢复与真实任务对照的验收方法。[汇报方案](docs/presentation.md)提供八分钟演示安排和问答提纲。
+[验证计划](docs/verification-plan.md)列出控制冲突、文件恢复与真实任务对照的验收方法。[验证记录](docs/validation.md)汇总测试结果和覆盖范围。[汇报提纲](docs/presentation/presentation.md)列出八分钟汇报安排和答疑材料。
 
 运行 `uv run python scripts/export_openapi.py` 可更新 [OpenAPI 文件](docs/openapi.yaml)。
