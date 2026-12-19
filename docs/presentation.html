@@ -71,13 +71,12 @@ img { max-width:100%; display:block; user-select:none }
 code { font:inherit; font-variant-ligatures:none }
 .lead { margin-top:27px; font-size:31px; color:var(--sub) }
 .takeaway { color:var(--blue); font-size:31px; font-weight:650; margin-top:42px }
-.fine { font-size:27px; margin-top:46px; color:var(--sub) }
-footer,.folio { position:absolute; bottom:35px; font-size:21px; line-height:1.35; color:var(--sub) }
-footer { left:94px; max-width:1260px }
-.folio { right:89px; font-size:22px; font-weight:580 }
+.folio {
+  position:absolute; bottom:35px; right:89px; color:var(--sub);
+  font-size:22px; font-weight:580; line-height:1.35;
+}
 .cover,.finish { padding:79px 100px }
 .art { position:absolute; width:726px; top:87px; right:64px; z-index:-1 }
-.course { color:var(--sub); font-size:26px; font-weight:530 }
 .headline { margin-top:102px }
 .wordmark {
   margin-left:-6px; color:#103eb5; font-size:156px; font-weight:900;
@@ -239,12 +238,9 @@ tr.key td { font-weight:670 }
 .extra .matrix { margin:48px 0 0 }
 .matrix td,.matrix th { padding:18px 19px }
 .matrix td:nth-child(n+3),.matrix th:nth-child(n+3) { text-align:right }
-.batches table { margin-top:38px }
-.batches th,.batches td { text-align:right; padding:15px 14px; font-size:26px }
+.batches th,.batches td { text-align:right; padding:21px 14px; font-size:27px }
 .batches th:first-child,.batches td:first-child { text-align:left }
-.extra.batches thead th { font-size:23px; padding-inline:14px }
-.batches .fine { margin-top:32px }
-.team table { margin-top:54px }
+.extra.batches thead th { font-size:25px; padding-inline:14px }
 .team td:first-child { font-weight:670; color:var(--blue) }
 .team td:nth-child(2) { color:var(--sub) }
 .system { margin-top:39px }
@@ -335,7 +331,6 @@ dialog h3 { font-size:19px; margin:27px 0 12px }
       </defs></svg>
 <main id="deck" aria-label="AgentOS 期末汇报">
 <section class="slide cover" data-seconds="12" data-title="面向动态用户干预的 Agent 运行时设计与实现">
-  <p class="course">南京大学　操作系统设计与实现　期末汇报</p>
   <div class="headline">
     <div class="wordmark">AgentOS</div>
     <h1>面向动态用户干预的<br>Agent 运行时设计与实现</h1>
@@ -645,11 +640,10 @@ dialog h3 { font-size:19px; margin:27px 0 12px }
   </figure>
   <p class="explain" data-stage="0">进程退出时，检查点尚未保存第二轮的写入决策。</p>
   <p class="explain" data-stage="1">同步模式在工具启动前保存模型决策和调用标识。</p>
-  <footer>预设模型响应，每组重复 3 次，用 inotify 记录每次试验的写入次数。两组恢复后的正文一致。</footer>
   <aside>
     <p>这组实验先写入初稿，再修订同一份报告。第二轮替换文件后，脚本终止了进程。异步检查点还停在写入决策之前。重启后模型重新推理，生成了新的调用标识，文件工具因此重复写入了修订稿。</p>
     <p>改用同步检查点后，运行时先保存模型决策和调用标识，再启动工具。重启后可以按原标识找到操作记录，核对文件后补记完成。两组最终正文相同，独立监测进程记录到的写入次数分别是三次和两次。</p>
-    <small>独立跨轮实验，使用预设模型响应、真实进程与文件系统。experiments/recovery/revision-before-sync.json 和 revision-sync.json。每次用 SIGKILL 终止执行进程，独立进程监测替换次数。</small>
+    <small>跨轮实验使用预设模型响应、真实进程与文件系统。每组重复 3 次，用 SIGKILL 终止执行进程，由独立进程通过 inotify 记录文件替换次数。见 experiments/recovery/revision-before-sync.json 和 revision-sync.json。</small>
   </aside>
 </section>
 
@@ -773,7 +767,7 @@ dialog h3 { font-size:19px; margin:27px 0 12px }
 
 <section class="slide extra batches" data-title="五批真实模型实验">
   <h2>五批真实模型实验</h2>
-  <p class="lead">每批 9 对，共 90 次运行。通过率以全部尝试为分母，耗时差只统计双方都通过的配对。</p>
+  <p class="lead">每批 9 对，共 90 次运行。耗时差只统计双方均通过的配对，负值表示继续组更快。</p>
   <table>
     <thead><tr><th>模型与配置</th><th>重新提交<br>通过数</th><th>保留状态<br>通过数</th><th>继续更快<br>的配对数</th><th>耗时差<br>中位数（秒）</th><th>总 Token<br>重新提交 / 继续</th></tr></thead>
     <tbody>
@@ -783,11 +777,9 @@ dialog h3 { font-size:19px; margin:27px 0 12px }
       <tr><td>DeepSeek Flash 异步</td><td>9/9</td><td>9/9</td><td>8/9</td><td>−1.462</td><td>154,970 / 145,304</td></tr>
       <tr class="key"><td>DeepSeek Flash 同步</td><td>9/9</td><td>9/9</td><td>8/9</td><td>−1.772</td><td>157,909 / 139,413</td></tr></tbody>
   </table>
-  <p class="fine">首批重新提交组有两次连接失败。各批模型、版本与并发条件不同，只对比同一行的两组。</p>
-  <footer>耗时差按继续组减去重新提交组计算。Token 仅累计模型实际返回的用量。</footer>
   <aside>
     <p>前两批任务的失败原因包括连接中断、模型未按要求保留文件以及报告遗漏来源。后三批的两组任务都通过了验收。由于模型、版本和并发条件有差异，我们只在同一批内比较两种继续方式。</p>
-    <small>experiments/README.md 与各批 JSON，表中数字为复核结果。每一批都使用了 3 种变更，每种 3 对。</small>
+    <small>每批 3 种变更，每种 3 对。通过率按全部尝试计算，含首批重新提交组的两次连接失败。Token 仅累计模型实际返回的用量。复核结果见 experiments/README.md 与各批 JSON。</small>
   </aside>
 </section>
 
@@ -803,10 +795,9 @@ dialog h3 { font-size:19px; margin:27px 0 12px }
     </tbody>
   </table>
   <p class="takeaway">操作台的“已生效”表示指令已进入模型上下文。实验另行核对草稿的路径和内容。</p>
-  <footer>单步写入指每次模型决策最多执行一项文件修改。</footer>
   <aside>
     <p>初版有一次先移走了草稿，后续指令无法撤销已完成的修改。另一类失败发生在指令送达之后，模型仍然选择移动草稿。采用单步写入后，运行时只执行同批的第一项修改，让模型在下一次决策时处理追加指令。</p>
-    <small>experiments/gpt-4.1-mini/initial.json 与 ordered.json，examples/reports/gpt-4.1-mini/draft-failure.json，技术报告第 7.3 节。</small>
+    <small>单步写入指每次模型决策最多执行一项文件修改。见 experiments/gpt-4.1-mini/initial.json 与 ordered.json，examples/reports/gpt-4.1-mini/draft-failure.json，技术报告第 7.3 节。</small>
   </aside>
 </section>
 
@@ -824,17 +815,16 @@ dialog h3 { font-size:19px; margin:27px 0 12px }
     </tbody>
   </table>
   <p class="takeaway">36 次正常恢复均只修改一次文件，另有 9 次检测到冲突，均保留了外部修改。</p>
-  <footer>每种条件分别测试移动文件、覆盖文本和生成 PDF，每项 3 次。</footer>
   <aside>
     <p>蓝色一行和两轮报告修订试验的故障位置相同。重启后，文件工具发现内容和预期一致，补记了完成状态。没有发生重复写入。</p>
-    <p>每行包括三种文件操作，每种操作重复三次。前两行在重启后执行修改，第三、四行的修改在进程终止前已经完成。最后一行中，文件工具检测到冲突，保留了外部版本。</p>
+    <p>每种条件下分别测试移动文件、覆盖文本和生成 PDF，每项重复三次。前两行在重启后执行修改，第三、四行的修改在进程终止前已经完成。最后一行中，文件工具检测到冲突，保留了外部版本。</p>
     <small>experiments/recovery/single-turn.json。预设模型响应，实际终止任务进程，通过独立 inotify 记录总修改次数和重启后修改次数。</small>
   </aside>
 </section>
 
 <section class="slide extra paired" data-title="九对任务的耗时与 Token 用量">
   <h2>九对任务的耗时与 Token 用量</h2>
-  <p class="lead">继续组减去重新提交组。干预后耗时差的中位数为 −1.772 秒。</p>
+  <p class="lead">DeepSeek Flash 同步检查点实验中，继续组相对重新提交组的耗时差中位数为 −1.772 秒。</p>
   <figure class="pairs">
     <table aria-label="按任务配对的干预后耗时差与 Token 用量差">
       <thead><tr><th>任务变更</th><th>配对</th><th>干预后耗时差（秒）</th><th>Token 用量差（个）</th></tr></thead>
@@ -855,11 +845,10 @@ dialog h3 { font-size:19px; margin:27px 0 12px }
       </tbody>
     </table>
   </figure>
-  <footer>DeepSeek Flash，同步检查点。干预后耗时从提交变更算到任务结束。</footer>
   <aside>
-    <p>每行对应一对任务，负值表示继续组的用量更少或耗时更短。九对任务的 Token 用量都下降了，合计减少 11.7%。</p>
+    <p>每行对应一对任务。用继续组减去重新提交组，负值表示继续组的用量更少或耗时更短。九对任务的 Token 用量都下降了，合计减少 11.7%。</p>
     <p>继续组耗时增加的是替换章节的第二对。该次任务少用了 1,517 个 Token，干预后耗时增加了 1.871 秒。</p>
-    <small>experiments/deepseek/sync.json，3 类变更各 3 对。两组全通过，均有用量返回。中位数先求逐对差值，再取中位数。</small>
+    <small>experiments/deepseek/sync.json，3 类变更各 3 对。两组全通过，均有用量返回。干预后耗时从提交变更算到任务结束。先求逐对差值，再取中位数。</small>
   </aside>
 </section>
 
@@ -957,10 +946,9 @@ dialog h3 { font-size:19px; margin:27px 0 12px }
       <tr><td>毛嘉和</td><td>241250043</td><td>主动澄清、Web 操作台、演示任务与自动化测试</td></tr>
     </tbody>
   </table>
-  <p class="fine">恢复核对针对同一轮、同一次工具调用。模型重新发起的请求有新的标识，需要重新检查文件条件。</p>
   <aside>
     <p>这套恢复方法依赖文件工具能核对结果。我们验证的是进程退出后的恢复和停机期间的外部改动。掉电、任意并发写入、无法查询结果的外部服务都超出这组实验的范围。</p>
-    <small>技术报告第 5、6、8 节及表 8。</small>
+    <small>恢复核对针对同一轮、同一次工具调用。模型重新发起的请求有新的标识，需要重新检查文件条件。见技术报告第 5、6、8 节及表 8。</small>
   </aside>
 </section>
 
