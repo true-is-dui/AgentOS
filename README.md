@@ -4,7 +4,7 @@
 
 基于 LangGraph 的交互式 Agent 运行管理原型。以[选题报告《2026OS实验课大作业 誓死相信软工》](<docs/course/2026OS实验课大作业 誓死相信软工.pdf>)为需求依据，支持资料检索与整理、Stop/Continue、运行中追加要求（Steer）、主动澄清（AskUser），以及 Markdown/PDF 报告生成。
 
-[网页放映版](docs/presentation/presentation.html)可下载后用浏览器离线打开。按 `F` 全屏，按 `N` 查看讲稿。
+在本地用浏览器打开[汇报网页](docs/presentation/index.html)。带到教室放映时，可按[打包说明](docs/presentation/presentation.md#课堂放映)生成单个离线 HTML 文件。按 `F` 全屏，按 `N` 查看讲稿。
 
 ## 启动
 
@@ -128,7 +128,7 @@ scripts/          进程故障、浏览器回归、真实模型对照与证据�
 docs/             需求、架构、API、验证计划与记录
   course/         原始选题报告
   report/         技术报告及 HTML 源文件
-  presentation/   离线网页演示、投影备用 PDF 和汇报提纲
+  presentation/   汇报网页源码与素材、投影备用 PDF 和汇报提纲
 ```
 
 [需求规格](docs/srs.md)定义验收行为；[架构与调研](docs/architecture.md)解释框架复用、职责边界和恢复语义。完整数据库结构由存储模块和 LangGraph checkpointer 管理，具体 API 由 FastAPI 自动生成。

@@ -4,3 +4,4 @@
 examples/reports/**/*.md text eol=lf
 *.pdf binary
 *.png binary
+*.woff2 binary
