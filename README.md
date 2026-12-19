@@ -2,7 +2,7 @@
 
 基于 LangGraph 的交互式 Agent 运行管理原型。以[选题报告《2026OS实验课大作业 誓死相信软工》](<docs/2026OS实验课大作业 誓死相信软工.pdf>)为需求依据，支持资料检索与整理、Stop/Continue、运行中追加要求（Steer）、主动澄清（AskUser），以及 Markdown/PDF 报告生成。
 
-[实验数据与图表](experiments/README.md) · [验证计划](docs/verification-plan.md) · [验证记录](docs/validation.md)
+[实验数据与图表](experiments/README.md) · [报告样例](examples/reports/README.md) · [验证计划](docs/verification-plan.md) · [验证记录](docs/validation.md)
 
 ## 启动
 
