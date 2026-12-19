@@ -14,8 +14,8 @@ body { margin: 0; color: #111; background: white; font: 10.25pt/1.61 "Times New 
 }
 section + section { break-before: page; }
 header, h2, h3, th, figcaption, caption, .label { font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; }
-header { text-align: center; margin: 2mm 0 7mm; }
-h1 { margin: 0 0 3.8mm; font-size: 18pt; line-height: 1.4; }
+header { text-align: center; margin: 2mm 0 4.5mm; }
+h1 { margin: 0 0 2.3mm; font-size: 18pt; line-height: 1.4; }
 .authors { font-size: 10.75pt; font-weight: 400; line-height: 1.5; }
 h2, h3 { break-after: avoid; line-height: 1.4; }
 h2 { margin: 5mm 0 2.8mm; font-size: 13.5pt; }
@@ -46,7 +46,7 @@ section:nth-of-type(8) figure { width: 94%; margin: 2.5mm auto; }
 <section>
 <header>
   <h1>面向动态用户干预的 Agent 运行时设计与实现</h1>
-  <div class="authors">张皓　　谢易轩　　姚圳锴　　毛嘉和</div>
+  <div class="authors">张　皓　　谢易轩　　姚圳锴　　毛嘉和</div>
 </header>
 <p class="abstract"><strong class="label">摘要　</strong>Agent 执行多步任务时，用户往往需要根据中间结果调整要求。本项目基于 LangChain 和 LangGraph 实现了交互式 Agent 运行时。用户可以暂停任务、追加指令并从原进度继续执行，也可以在任务完成后追问或修订结果。遇到清理范围不明确等情况，Agent 可主动请求用户确认。我们以资料整理和报告生成为场景，比较了用户修改要求后重新提交任务与保留状态继续执行的效果。在采用同步检查点的 9 对 DeepSeek Flash 实验中，两组任务均通过验收。保留状态后，模型调用总数从 65 次降至 54 次，Token 总用量减少了 11.7%。</p>
 <h2>1 项目目标与应用场景</h2>
