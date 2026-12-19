@@ -2,7 +2,7 @@
 
 基于 LangGraph 的交互式 Agent 运行管理原型。以[选题报告《2026OS实验课大作业 誓死相信软工》](<docs/2026OS实验课大作业 誓死相信软工.pdf>)为需求依据，支持资料检索与整理、Stop/Continue、运行中追加要求（Steer）、主动澄清（AskUser），以及 Markdown/PDF 报告生成。
 
-[实验数据与图表](experiments/README.md) · [报告样例](examples/reports/README.md) · [验证计划](docs/verification-plan.md) · [验证记录](docs/validation.md)
+[实验数据与图表](experiments/README.md) · [示例会话与报告](examples/README.md) · [验证计划](docs/verification-plan.md) · [验证记录](docs/validation.md)
 
 ## 启动
 
@@ -33,6 +33,10 @@ AGENTOS_EXTRA_MODELS=[]
 - API 客户端可从 `GET /api/config` 的 `choices` 选择一项，作为 `POST /api/tasks` 请求中的 `selection`，与 `goal` 一起提交。省略时采用服务端默认值。
 - 任务详情显示绑定的供应商和请求模型。后续轮次、继续、回答和重试沿用原配置。更换主模型后，可将旧名称放入附加列表。若地址改变或密钥缺失，恢复原地址或配置有效密钥后重启。旧库未记录模型的任务可查看，需新建会话重新执行。
 - 可用同名环境变量覆盖配置。`.env`、数据库、任务工作区、前端构建产物和测试输出均被 Git 忽略。
+
+### 导入示例会话（可选）
+
+首次启动服务前运行 `uv run python scripts/import_examples.py`，可在侧栏查看 11 条真实会话。导入和浏览无需密钥。已有会话时请按[独立目录导入说明](examples/README.md#导入)操作。仅需复核实验数字时，运行 `python3 scripts/summarize_archive.py`。
 
 ### 构建和运行
 
@@ -116,6 +120,8 @@ src/agentos/
   demo.py         固定演示资料
   static/         构建输出的 Web 操作台静态资源
 tests/            真实 LangGraph/SQLite 的确定性测试
+experiments/      正式配对数据、故障试验与统计图
+examples/         可导入会话和报告样例
 scripts/          进程故障、浏览器回归、真实模型对照与证据图表
 docs/             选题报告、需求、架构、验证计划与记录、汇报方案
 ```
