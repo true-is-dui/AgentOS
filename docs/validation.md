@@ -1,5 +1,7 @@
 # AgentOS 原型验证记录
 
+[实验归档](../experiments/README.md)包含五批配对记录、故障试验和离线复算命令。文中的 `test-results/` 路径指向运行时生成的本地文件。
+
 ## 2026-12-16　DeepSeek 多轮演示、配对实验与进程恢复
 
 运行版本 `875b5cb`，修复前版本 `34e7058`。本地证据目录为 `test-results/deepseek-1216/`。两批均使用官方 `deepseek-flash`，模型列表显示 DeepSeek-V4.1-Flash，版本标记 1214，响应返回 `deepseek-flash`。关闭思考和隐式重试，温度 0，单次输出上限 6,000 Token。12 月 2 日的单对结果作为预实验单列。

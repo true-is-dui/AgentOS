@@ -70,7 +70,7 @@ def fault_chart(path, output):
         f"进程级故障恢复：{len(rows)} 次 SIGKILL 实验\n父进程通过 inotify 独立记录文件替换与移动",
         pad=22,
     )
-    fig.text(0.1, 0.01, f"文件实现版本：{data['code_version'][:12]} | 原始数据：{path}", fontsize=8)
+    fig.text(0.1, 0.01, f"版本：{data['code_version'][:12]} | 数据：{path.name}", fontsize=8)
     save(fig, output, "fault-recovery")
     with (output / "fault-recovery.csv").open("w") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(totals[0]))
@@ -170,7 +170,7 @@ def control_chart(directory, output):
     save(fig, output, "control-timeline")
 
 
-def paired_chart(path, output):
+def paired_chart(path, output, filename="paired-latency"):
     data = json.loads(path.read_text())
     rows = data["results"]
     pairs = []
@@ -206,7 +206,7 @@ def paired_chart(path, output):
             fontsize=10,
         )
     fig.text(0.77, 0.05, data["code_version"][:10], fontsize=9)
-    save(fig, output, "paired-latency")
+    save(fig, output, filename)
 
 
 def model_chart(paths, output):
@@ -249,6 +249,15 @@ def model_chart(paths, output):
     save(fig, output, "model-comparison")
 
 
+def configure_fonts():
+    plt.rcParams["svg.fonttype"] = "none"
+    font_path = subprocess.check_output(
+        ["fc-match", "-f", "%{file}", "Noto Sans CJK SC,Microsoft YaHei"], text=True
+    ).strip()
+    font_manager.fontManager.addfont(font_path)
+    plt.rcParams["font.family"] = [font_manager.FontProperties(fname=font_path).get_name()]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -260,12 +269,7 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("test-results/figures"))
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
-    plt.rcParams["svg.fonttype"] = "none"
-    font_path = subprocess.check_output(
-        ["fc-match", "-f", "%{file}", "Noto Sans CJK SC,Microsoft YaHei"], text=True
-    ).strip()
-    font_manager.fontManager.addfont(font_path)
-    plt.rcParams["font.family"] = [font_manager.FontProperties(fname=font_path).get_name()]
+    configure_fonts()
     if args.faults.exists():
         fault_chart(args.faults, args.output)
     if args.control.exists():

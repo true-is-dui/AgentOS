@@ -2,6 +2,8 @@
 
 基于 LangGraph 的交互式 Agent 运行管理原型。以[选题报告《2026OS实验课大作业 誓死相信软工》](<docs/2026OS实验课大作业 誓死相信软工.pdf>)为需求依据，支持资料检索与整理、Stop/Continue、运行中追加要求（Steer）、主动澄清（AskUser），以及 Markdown/PDF 报告生成。
 
+[实验数据与图表](experiments/README.md) · [验证计划](docs/verification-plan.md) · [验证记录](docs/validation.md)
+
 ## 启动
 
 环境：Linux 或 WSL、Python 3.13、[uv](https://docs.astral.sh/uv/)、Node.js（用于构建前端）、ripgrep，以及 WeasyPrint 所需的 Pango、HarfBuzz 和中文字体。Ubuntu 可安装：

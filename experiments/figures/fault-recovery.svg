@@ -1,0 +1,311 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="790.209375pt" height="268.505867pt" viewBox="0 0 790.209375 268.505867" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-19T15:26:52.878141</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 268.505867
+L 790.209375 268.505867
+L 790.209375 0
+L 0 0
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="table_1">
+    <g id="patch_2">
+     <path d="M 57.609375 108.034867
+L 202.689375 108.034867
+L 202.689375 72.034867
+L 57.609375 72.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_1">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'; text-anchor: middle" x="130.149375" y="92.988871" transform="rotate(-0 130.149375 92.988871)">准备记录之前</text>
+    </g>
+    <g id="patch_3">
+     <path d="M 202.689375 108.034867
+L 347.769375 108.034867
+L 347.769375 72.034867
+L 202.689375 72.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_2">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'; text-anchor: middle" x="275.229375" y="92.988871" transform="rotate(-0 275.229375 92.988871)">已准备，未修改文件</text>
+    </g>
+    <g id="patch_4">
+     <path d="M 347.769375 108.034867
+L 492.849375 108.034867
+L 492.849375 72.034867
+L 347.769375 72.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_3">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'; text-anchor: middle" x="420.309375" y="92.959965" transform="rotate(-0 420.309375 92.959965)">文件已变，未登记结果</text>
+    </g>
+    <g id="patch_5">
+     <path d="M 492.849375 108.034867
+L 637.929375 108.034867
+L 637.929375 72.034867
+L 492.849375 72.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_4">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'; text-anchor: middle" x="565.389375" y="92.954496" transform="rotate(-0 565.389375 92.954496)">已完成，未保存工具检查点</text>
+    </g>
+    <g id="patch_6">
+     <path d="M 637.929375 108.034867
+L 783.009375 108.034867
+L 783.009375 72.034867
+L 637.929375 72.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_5">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'; text-anchor: middle" x="710.469375" y="92.954496" transform="rotate(-0 710.469375 92.954496)">外部修改冲突</text>
+    </g>
+    <g id="patch_7">
+     <path d="M 7.2 144.034867
+L 57.609375 144.034867
+L 57.609375 108.034867
+L 7.2 108.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_6">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'; text-anchor: start" x="12.240938" y="128.949809" transform="rotate(-0 12.240938 128.949809)">移动</text>
+    </g>
+    <g id="patch_8">
+     <path d="M 57.609375 144.034867
+L 202.689375 144.034867
+L 202.689375 108.034867
+L 57.609375 108.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_7">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(110.669688 123.44434)">3/3 通过</text>
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(99.257969 134.377152)">重复修改 0 次</text>
+    </g>
+    <g id="patch_9">
+     <path d="M 202.689375 144.034867
+L 347.769375 144.034867
+L 347.769375 108.034867
+L 202.689375 108.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_8">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(255.749688 123.44434)">3/3 通过</text>
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(244.337969 134.377152)">重复修改 0 次</text>
+    </g>
+    <g id="patch_10">
+     <path d="M 347.769375 144.034867
+L 492.849375 144.034867
+L 492.849375 108.034867
+L 347.769375 108.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_9">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(400.829688 123.44434)">3/3 通过</text>
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(389.417969 134.377152)">重复修改 0 次</text>
+    </g>
+    <g id="patch_11">
+     <path d="M 492.849375 144.034867
+L 637.929375 144.034867
+L 637.929375 108.034867
+L 492.849375 108.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_10">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(545.909688 123.44434)">3/3 通过</text>
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(534.497969 134.377152)">重复修改 0 次</text>
+    </g>
+    <g id="patch_12">
+     <path d="M 637.929375 144.034867
+L 783.009375 144.034867
+L 783.009375 108.034867
+L 637.929375 108.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_11">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(690.989687 123.44434)">3/3 通过</text>
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(679.577969 134.377152)">重复修改 0 次</text>
+    </g>
+    <g id="patch_13">
+     <path d="M 7.2 180.034867
+L 57.609375 180.034867
+L 57.609375 144.034867
+L 7.2 144.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_12">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'; text-anchor: start" x="12.240938" y="164.954496" transform="rotate(-0 12.240938 164.954496)">覆盖写入</text>
+    </g>
+    <g id="patch_14">
+     <path d="M 57.609375 180.034867
+L 202.689375 180.034867
+L 202.689375 144.034867
+L 57.609375 144.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_13">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(110.669688 159.44434)">3/3 通过</text>
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(99.257969 170.377152)">重复修改 0 次</text>
+    </g>
+    <g id="patch_15">
+     <path d="M 202.689375 180.034867
+L 347.769375 180.034867
+L 347.769375 144.034867
+L 202.689375 144.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_14">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(255.749688 159.44434)">3/3 通过</text>
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(244.337969 170.377152)">重复修改 0 次</text>
+    </g>
+    <g id="patch_16">
+     <path d="M 347.769375 180.034867
+L 492.849375 180.034867
+L 492.849375 144.034867
+L 347.769375 144.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_15">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(400.829688 159.44434)">3/3 通过</text>
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(389.417969 170.377152)">重复修改 0 次</text>
+    </g>
+    <g id="patch_17">
+     <path d="M 492.849375 180.034867
+L 637.929375 180.034867
+L 637.929375 144.034867
+L 492.849375 144.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_16">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(545.909688 159.44434)">3/3 通过</text>
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(534.497969 170.377152)">重复修改 0 次</text>
+    </g>
+    <g id="patch_18">
+     <path d="M 637.929375 180.034867
+L 783.009375 180.034867
+L 783.009375 144.034867
+L 637.929375 144.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_17">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(690.989687 159.44434)">3/3 通过</text>
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(679.577969 170.377152)">重复修改 0 次</text>
+    </g>
+    <g id="patch_19">
+     <path d="M 7.2 216.034867
+L 57.609375 216.034867
+L 57.609375 180.034867
+L 7.2 180.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_18">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'; text-anchor: start" x="12.240938" y="200.940434" transform="rotate(-0 12.240938 200.940434)">PDF 生成</text>
+    </g>
+    <g id="patch_20">
+     <path d="M 57.609375 216.034867
+L 202.689375 216.034867
+L 202.689375 180.034867
+L 57.609375 180.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_19">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(110.669688 195.44434)">3/3 通过</text>
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(99.257969 206.377152)">重复修改 0 次</text>
+    </g>
+    <g id="patch_21">
+     <path d="M 202.689375 216.034867
+L 347.769375 216.034867
+L 347.769375 180.034867
+L 202.689375 180.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_20">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(255.749688 195.44434)">3/3 通过</text>
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(244.337969 206.377152)">重复修改 0 次</text>
+    </g>
+    <g id="patch_22">
+     <path d="M 347.769375 216.034867
+L 492.849375 216.034867
+L 492.849375 180.034867
+L 347.769375 180.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_21">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(400.829688 195.44434)">3/3 通过</text>
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(389.417969 206.377152)">重复修改 0 次</text>
+    </g>
+    <g id="patch_23">
+     <path d="M 492.849375 216.034867
+L 637.929375 216.034867
+L 637.929375 180.034867
+L 492.849375 180.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_22">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(545.909688 195.44434)">3/3 通过</text>
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(534.497969 206.377152)">重复修改 0 次</text>
+    </g>
+    <g id="patch_24">
+     <path d="M 637.929375 216.034867
+L 783.009375 216.034867
+L 783.009375 180.034867
+L 637.929375 180.034867
+z
+" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+    </g>
+    <g id="text_23">
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(690.989687 195.44434)">3/3 通过</text>
+     <text style="font-size: 10px; font-family: 'Microsoft YaHei'" transform="translate(679.577969 206.377152)">重复修改 0 次</text>
+    </g>
+   </g>
+   <g id="text_24">
+    <text style="font-size: 12px; font-family: 'Microsoft YaHei'" transform="translate(320.5275 17.345742)">进程级故障恢复：45 次 SIGKILL 实验</text>
+    <text style="font-size: 12px; font-family: 'Microsoft YaHei'" transform="translate(302.455312 30.558867)">父进程通过 inotify 独立记录文件替换与移动</text>
+   </g>
+  </g>
+  <g id="text_25">
+   <text style="font-size: 8px; font-family: 'Microsoft YaHei'; text-anchor: start" x="34.209375" y="259.270867" transform="rotate(-0 34.209375 259.270867)">版本：875b5cbe2dd7 | 数据：single-turn.json</text>
+  </g>
+ </g>
+</svg>

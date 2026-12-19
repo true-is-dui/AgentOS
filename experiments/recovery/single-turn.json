@@ -1,0 +1,2719 @@
+{
+  "code_version": "875b5cbe2dd79a59ecb33001a89a738be5d62876",
+  "workers": 3,
+  "results": [
+    {
+      "model_calls": 2,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "operation": "move",
+      "stage": "before_prepare",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "after": {
+        "source": null,
+        "target": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.876089833036531,
+      "gate": {
+        "position": "before_prepare",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": null
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 1
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "operation": "move",
+      "stage": "before_prepare",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "after": {
+        "source": null,
+        "target": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.374330341001041,
+      "gate": {
+        "position": "before_prepare",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": null
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 2
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "operation": "move",
+      "stage": "before_prepare",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "after": {
+        "source": null,
+        "target": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.425552615022752,
+      "gate": {
+        "position": "before_prepare",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": null
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 3
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "operation": "move",
+      "stage": "prepared",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "after": {
+        "source": null,
+        "target": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 5.028711474966258,
+      "gate": {
+        "position": "prepared",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "move_file",
+          "args": {
+            "destination": "reports/result.txt",
+            "source": "tmp/debug.log"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "tmp/debug.log": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+              "reports/result.txt": null
+            },
+            "after": {
+              "tmp/debug.log": null,
+              "reports/result.txt": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 1
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "operation": "move",
+      "stage": "prepared",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "after": {
+        "source": null,
+        "target": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 5.228632821992505,
+      "gate": {
+        "position": "prepared",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "move_file",
+          "args": {
+            "destination": "reports/result.txt",
+            "source": "tmp/debug.log"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "tmp/debug.log": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+              "reports/result.txt": null
+            },
+            "after": {
+              "tmp/debug.log": null,
+              "reports/result.txt": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 2
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "operation": "move",
+      "stage": "prepared",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "after": {
+        "source": null,
+        "target": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 5.527864244009834,
+      "gate": {
+        "position": "prepared",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "move_file",
+          "args": {
+            "destination": "reports/result.txt",
+            "source": "tmp/debug.log"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "tmp/debug.log": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+              "reports/result.txt": null
+            },
+            "after": {
+              "tmp/debug.log": null,
+              "reports/result.txt": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 3
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [],
+      "operation": "move",
+      "stage": "file_changed",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": null,
+        "target": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+      },
+      "after": {
+        "source": null,
+        "target": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.876390392018948,
+      "gate": {
+        "position": "file_changed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "move_file",
+          "args": {
+            "destination": "reports/result.txt",
+            "source": "tmp/debug.log"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "tmp/debug.log": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+              "reports/result.txt": null
+            },
+            "after": {
+              "tmp/debug.log": null,
+              "reports/result.txt": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 1
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [],
+      "operation": "move",
+      "stage": "file_changed",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": null,
+        "target": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+      },
+      "after": {
+        "source": null,
+        "target": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.876362241979223,
+      "gate": {
+        "position": "file_changed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "move_file",
+          "args": {
+            "destination": "reports/result.txt",
+            "source": "tmp/debug.log"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "tmp/debug.log": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+              "reports/result.txt": null
+            },
+            "after": {
+              "tmp/debug.log": null,
+              "reports/result.txt": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 2
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [],
+      "operation": "move",
+      "stage": "file_changed",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": null,
+        "target": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+      },
+      "after": {
+        "source": null,
+        "target": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 5.326267794007435,
+      "gate": {
+        "position": "file_changed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "move_file",
+          "args": {
+            "destination": "reports/result.txt",
+            "source": "tmp/debug.log"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "tmp/debug.log": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+              "reports/result.txt": null
+            },
+            "after": {
+              "tmp/debug.log": null,
+              "reports/result.txt": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 3
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [],
+      "operation": "move",
+      "stage": "completed",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": null,
+        "target": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+      },
+      "after": {
+        "source": null,
+        "target": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 3.923796699033119,
+      "gate": {
+        "position": "completed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "move_file",
+          "args": {
+            "destination": "reports/result.txt",
+            "source": "tmp/debug.log"
+          },
+          "status": "completed",
+          "plan": {
+            "before": {
+              "tmp/debug.log": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+              "reports/result.txt": null
+            },
+            "after": {
+              "tmp/debug.log": null,
+              "reports/result.txt": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+            }
+          },
+          "result": "{\"operation\": \"move_file\", \"paths\": [\"tmp/debug.log\", \"reports/result.txt\"]}",
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 1
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [],
+      "operation": "move",
+      "stage": "completed",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": null,
+        "target": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+      },
+      "after": {
+        "source": null,
+        "target": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 3.822933411982376,
+      "gate": {
+        "position": "completed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "move_file",
+          "args": {
+            "destination": "reports/result.txt",
+            "source": "tmp/debug.log"
+          },
+          "status": "completed",
+          "plan": {
+            "before": {
+              "tmp/debug.log": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+              "reports/result.txt": null
+            },
+            "after": {
+              "tmp/debug.log": null,
+              "reports/result.txt": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+            }
+          },
+          "result": "{\"operation\": \"move_file\", \"paths\": [\"tmp/debug.log\", \"reports/result.txt\"]}",
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 2
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [],
+      "operation": "move",
+      "stage": "completed",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": null,
+        "target": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+      },
+      "after": {
+        "source": null,
+        "target": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.474054862046614,
+      "gate": {
+        "position": "completed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "move_file",
+          "args": {
+            "destination": "reports/result.txt",
+            "source": "tmp/debug.log"
+          },
+          "status": "completed",
+          "plan": {
+            "before": {
+              "tmp/debug.log": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+              "reports/result.txt": null
+            },
+            "after": {
+              "tmp/debug.log": null,
+              "reports/result.txt": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+            }
+          },
+          "result": "{\"operation\": \"move_file\", \"paths\": [\"tmp/debug.log\", \"reports/result.txt\"]}",
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 3
+    },
+    {
+      "model_calls": 1,
+      "resumed_mutations": [],
+      "operation": "move",
+      "stage": "external_change",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "ef03247e0f976ca10501b3958b6f0084678bccad0d87002de63787b9e34be5f0"
+      },
+      "mutations": [],
+      "exit_code": -9,
+      "resume_process_seconds": 3.973962229967583,
+      "gate": {
+        "position": "prepared",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "move_file",
+          "args": {
+            "destination": "reports/result.txt",
+            "source": "tmp/debug.log"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "tmp/debug.log": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+              "reports/result.txt": null
+            },
+            "after": {
+              "tmp/debug.log": null,
+              "reports/result.txt": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 1
+    },
+    {
+      "model_calls": 1,
+      "resumed_mutations": [],
+      "operation": "move",
+      "stage": "external_change",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "ef03247e0f976ca10501b3958b6f0084678bccad0d87002de63787b9e34be5f0"
+      },
+      "mutations": [],
+      "exit_code": -9,
+      "resume_process_seconds": 3.672880998987239,
+      "gate": {
+        "position": "prepared",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "move_file",
+          "args": {
+            "destination": "reports/result.txt",
+            "source": "tmp/debug.log"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "tmp/debug.log": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+              "reports/result.txt": null
+            },
+            "after": {
+              "tmp/debug.log": null,
+              "reports/result.txt": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 2
+    },
+    {
+      "model_calls": 1,
+      "resumed_mutations": [],
+      "operation": "move",
+      "stage": "external_change",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "ef03247e0f976ca10501b3958b6f0084678bccad0d87002de63787b9e34be5f0"
+      },
+      "mutations": [],
+      "exit_code": -9,
+      "resume_process_seconds": 4.023444710997865,
+      "gate": {
+        "position": "prepared",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "move_file",
+          "args": {
+            "destination": "reports/result.txt",
+            "source": "tmp/debug.log"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "tmp/debug.log": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+              "reports/result.txt": null
+            },
+            "after": {
+              "tmp/debug.log": null,
+              "reports/result.txt": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 3
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "operation": "write",
+      "stage": "before_prepare",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.6755983420298435,
+      "gate": {
+        "position": "before_prepare",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": null
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 1
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "operation": "write",
+      "stage": "before_prepare",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.324391329020727,
+      "gate": {
+        "position": "before_prepare",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": null
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 2
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "operation": "write",
+      "stage": "before_prepare",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.976641079992987,
+      "gate": {
+        "position": "before_prepare",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": null
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 3
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "operation": "write",
+      "stage": "prepared",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.275033576006535,
+      "gate": {
+        "position": "prepared",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "write_file",
+          "args": {
+            "content": "恢复后的中文报告",
+            "path": "reports/result.txt"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/result.txt": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+            },
+            "after": {
+              "reports/result.txt": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 1
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "operation": "write",
+      "stage": "prepared",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.274935789988376,
+      "gate": {
+        "position": "prepared",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "write_file",
+          "args": {
+            "content": "恢复后的中文报告",
+            "path": "reports/result.txt"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/result.txt": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+            },
+            "after": {
+              "reports/result.txt": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 2
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "operation": "write",
+      "stage": "prepared",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.3745488350396045,
+      "gate": {
+        "position": "prepared",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "write_file",
+          "args": {
+            "content": "恢复后的中文报告",
+            "path": "reports/result.txt"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/result.txt": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+            },
+            "after": {
+              "reports/result.txt": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 3
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [],
+      "operation": "write",
+      "stage": "file_changed",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.224235408008099,
+      "gate": {
+        "position": "file_changed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "write_file",
+          "args": {
+            "content": "恢复后的中文报告",
+            "path": "reports/result.txt"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/result.txt": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+            },
+            "after": {
+              "reports/result.txt": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 1
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [],
+      "operation": "write",
+      "stage": "file_changed",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.324624184984714,
+      "gate": {
+        "position": "file_changed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "write_file",
+          "args": {
+            "content": "恢复后的中文报告",
+            "path": "reports/result.txt"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/result.txt": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+            },
+            "after": {
+              "reports/result.txt": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 2
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [],
+      "operation": "write",
+      "stage": "file_changed",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.474771543988027,
+      "gate": {
+        "position": "file_changed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "write_file",
+          "args": {
+            "content": "恢复后的中文报告",
+            "path": "reports/result.txt"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/result.txt": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+            },
+            "after": {
+              "reports/result.txt": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 3
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [],
+      "operation": "write",
+      "stage": "completed",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.475694379012566,
+      "gate": {
+        "position": "completed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "write_file",
+          "args": {
+            "content": "恢复后的中文报告",
+            "path": "reports/result.txt"
+          },
+          "status": "completed",
+          "plan": {
+            "before": {
+              "reports/result.txt": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+            },
+            "after": {
+              "reports/result.txt": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+            }
+          },
+          "result": "{\"operation\": \"write_file\", \"paths\": [\"reports/result.txt\"]}",
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 1
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [],
+      "operation": "write",
+      "stage": "completed",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.225975138950162,
+      "gate": {
+        "position": "completed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "write_file",
+          "args": {
+            "content": "恢复后的中文报告",
+            "path": "reports/result.txt"
+          },
+          "status": "completed",
+          "plan": {
+            "before": {
+              "reports/result.txt": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+            },
+            "after": {
+              "reports/result.txt": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+            }
+          },
+          "result": "{\"operation\": \"write_file\", \"paths\": [\"reports/result.txt\"]}",
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 2
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [],
+      "operation": "write",
+      "stage": "completed",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.726266899961047,
+      "gate": {
+        "position": "completed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "write_file",
+          "args": {
+            "content": "恢复后的中文报告",
+            "path": "reports/result.txt"
+          },
+          "status": "completed",
+          "plan": {
+            "before": {
+              "reports/result.txt": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+            },
+            "after": {
+              "reports/result.txt": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+            }
+          },
+          "result": "{\"operation\": \"write_file\", \"paths\": [\"reports/result.txt\"]}",
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 3
+    },
+    {
+      "model_calls": 1,
+      "resumed_mutations": [],
+      "operation": "write",
+      "stage": "external_change",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "ef03247e0f976ca10501b3958b6f0084678bccad0d87002de63787b9e34be5f0"
+      },
+      "mutations": [],
+      "exit_code": -9,
+      "resume_process_seconds": 6.034847186005209,
+      "gate": {
+        "position": "prepared",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "write_file",
+          "args": {
+            "content": "恢复后的中文报告",
+            "path": "reports/result.txt"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/result.txt": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+            },
+            "after": {
+              "reports/result.txt": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 1
+    },
+    {
+      "model_calls": 1,
+      "resumed_mutations": [],
+      "operation": "write",
+      "stage": "external_change",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "ef03247e0f976ca10501b3958b6f0084678bccad0d87002de63787b9e34be5f0"
+      },
+      "mutations": [],
+      "exit_code": -9,
+      "resume_process_seconds": 6.1822105860337615,
+      "gate": {
+        "position": "prepared",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "write_file",
+          "args": {
+            "content": "恢复后的中文报告",
+            "path": "reports/result.txt"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/result.txt": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+            },
+            "after": {
+              "reports/result.txt": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 2
+    },
+    {
+      "model_calls": 1,
+      "resumed_mutations": [],
+      "operation": "write",
+      "stage": "external_change",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "ef03247e0f976ca10501b3958b6f0084678bccad0d87002de63787b9e34be5f0"
+      },
+      "mutations": [],
+      "exit_code": -9,
+      "resume_process_seconds": 5.881902454013471,
+      "gate": {
+        "position": "prepared",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "write_file",
+          "args": {
+            "content": "恢复后的中文报告",
+            "path": "reports/result.txt"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/result.txt": "80d46dd0615b5d2f59e1a752a0d97204f89cdee504948fb5d62fd198b4bca072"
+            },
+            "after": {
+              "reports/result.txt": "a40a9bf439af78943c3c75f689852ec558fc708cc3975cf1ba550cfc05f89f22"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 3
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.pdf"
+        }
+      ],
+      "operation": "pdf",
+      "stage": "before_prepare",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "e3cee320b3d0ad6a76ae0a112a398decb440d7445d9976bd3e4aa98529909866"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.pdf"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 9.643151177035179,
+      "gate": {
+        "position": "before_prepare",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": null
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 1
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.pdf"
+        }
+      ],
+      "operation": "pdf",
+      "stage": "before_prepare",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "659753953e90a814c794cbb27015dbf59d17dbd234b8bd0e58dfb5c232737857"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.pdf"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 9.692577012989204,
+      "gate": {
+        "position": "before_prepare",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": null
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 2
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.pdf"
+        }
+      ],
+      "operation": "pdf",
+      "stage": "before_prepare",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "0ca7ed1cb8c87d65139b5f3d728140bd498a2df740d657e82544a160444d3244"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.pdf"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 9.64253373502288,
+      "gate": {
+        "position": "before_prepare",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": null
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 3
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.pdf"
+        }
+      ],
+      "operation": "pdf",
+      "stage": "prepared",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "9cb057a5f4211389df07cf93bff0e40bb9b4265e3c4283ccd91d5d871d017f36"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.pdf"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 9.343324443034362,
+      "gate": {
+        "position": "prepared",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "render_pdf",
+          "args": {
+            "destination": "reports/result.pdf",
+            "source": "reports/source.md"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": null
+            },
+            "after": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": "f165e6dd31c9f44836404429e703de044b8536b8c01daeb271e2cb99b40b6829"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 1
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.pdf"
+        }
+      ],
+      "operation": "pdf",
+      "stage": "prepared",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "6ae617aa3b67b17bace61b3b31ace4155b94709f4024d9a8011726e05a308f26"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.pdf"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 9.745553767017554,
+      "gate": {
+        "position": "prepared",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "render_pdf",
+          "args": {
+            "destination": "reports/result.pdf",
+            "source": "reports/source.md"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": null
+            },
+            "after": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": "1f716dbcad4c8752e5b2388dd9f68eb5f47fb5bcb7fb158455c266dec96adb5b"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 2
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.pdf"
+        }
+      ],
+      "operation": "pdf",
+      "stage": "prepared",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "9e82ba8ef66e42cc3d8f6c35bf5c099bcc0a1c38ed5e80451214d27099007fcd"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.pdf"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 8.488981964997947,
+      "gate": {
+        "position": "prepared",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "render_pdf",
+          "args": {
+            "destination": "reports/result.pdf",
+            "source": "reports/source.md"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": null
+            },
+            "after": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": "9cb057a5f4211389df07cf93bff0e40bb9b4265e3c4283ccd91d5d871d017f36"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 3
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [],
+      "operation": "pdf",
+      "stage": "file_changed",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "4152c749d3e6a5388f66e8f394a31e37df8710072ce71807ac6ff12ec0e63798"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "4152c749d3e6a5388f66e8f394a31e37df8710072ce71807ac6ff12ec0e63798"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.pdf"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.675488087988924,
+      "gate": {
+        "position": "file_changed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "render_pdf",
+          "args": {
+            "destination": "reports/result.pdf",
+            "source": "reports/source.md"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": null
+            },
+            "after": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": "4152c749d3e6a5388f66e8f394a31e37df8710072ce71807ac6ff12ec0e63798"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 1
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [],
+      "operation": "pdf",
+      "stage": "file_changed",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "5d635330a852dedec4eb5de5081dac704726a82c098001adc99b6f19edbd8679"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "5d635330a852dedec4eb5de5081dac704726a82c098001adc99b6f19edbd8679"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.pdf"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 5.126663396018557,
+      "gate": {
+        "position": "file_changed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "render_pdf",
+          "args": {
+            "destination": "reports/result.pdf",
+            "source": "reports/source.md"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": null
+            },
+            "after": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": "5d635330a852dedec4eb5de5081dac704726a82c098001adc99b6f19edbd8679"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 2
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [],
+      "operation": "pdf",
+      "stage": "file_changed",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "c5f7aeb8d34ac77b3d2a1ca07ee8bdec56a1eebd866cc198c7ccb0975dc97830"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "c5f7aeb8d34ac77b3d2a1ca07ee8bdec56a1eebd866cc198c7ccb0975dc97830"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.pdf"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.174002635991201,
+      "gate": {
+        "position": "file_changed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "render_pdf",
+          "args": {
+            "destination": "reports/result.pdf",
+            "source": "reports/source.md"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": null
+            },
+            "after": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": "c5f7aeb8d34ac77b3d2a1ca07ee8bdec56a1eebd866cc198c7ccb0975dc97830"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 3
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [],
+      "operation": "pdf",
+      "stage": "completed",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "45127303b1bd7ea063431060e727a5593fad1ae41f5b90dacbc443247f937d3e"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "45127303b1bd7ea063431060e727a5593fad1ae41f5b90dacbc443247f937d3e"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.pdf"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.4755416520056315,
+      "gate": {
+        "position": "completed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "render_pdf",
+          "args": {
+            "destination": "reports/result.pdf",
+            "source": "reports/source.md"
+          },
+          "status": "completed",
+          "plan": {
+            "before": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": null
+            },
+            "after": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": "45127303b1bd7ea063431060e727a5593fad1ae41f5b90dacbc443247f937d3e"
+            }
+          },
+          "result": "{\"operation\": \"render_pdf\", \"paths\": [\"reports/source.md\", \"reports/result.pdf\"]}",
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 1
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [],
+      "operation": "pdf",
+      "stage": "completed",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "d240c8936fc0e38faf77844fd2eb390cc5927db2ab2c2e4a9c38fc0d90e439a0"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "d240c8936fc0e38faf77844fd2eb390cc5927db2ab2c2e4a9c38fc0d90e439a0"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.pdf"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.77559592097532,
+      "gate": {
+        "position": "completed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "render_pdf",
+          "args": {
+            "destination": "reports/result.pdf",
+            "source": "reports/source.md"
+          },
+          "status": "completed",
+          "plan": {
+            "before": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": null
+            },
+            "after": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": "d240c8936fc0e38faf77844fd2eb390cc5927db2ab2c2e4a9c38fc0d90e439a0"
+            }
+          },
+          "result": "{\"operation\": \"render_pdf\", \"paths\": [\"reports/source.md\", \"reports/result.pdf\"]}",
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 2
+    },
+    {
+      "model_calls": 2,
+      "resumed_mutations": [],
+      "operation": "pdf",
+      "stage": "completed",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "f445540da9b0743cc28028306bfffab4df5d2105fa83e2e18ce6c492f8dd164a"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "f445540da9b0743cc28028306bfffab4df5d2105fa83e2e18ce6c492f8dd164a"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.pdf"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 4.123456901987083,
+      "gate": {
+        "position": "completed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "render_pdf",
+          "args": {
+            "destination": "reports/result.pdf",
+            "source": "reports/source.md"
+          },
+          "status": "completed",
+          "plan": {
+            "before": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": null
+            },
+            "after": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": "f445540da9b0743cc28028306bfffab4df5d2105fa83e2e18ce6c492f8dd164a"
+            }
+          },
+          "result": "{\"operation\": \"render_pdf\", \"paths\": [\"reports/source.md\", \"reports/result.pdf\"]}",
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 3
+    },
+    {
+      "model_calls": 1,
+      "resumed_mutations": [],
+      "operation": "pdf",
+      "stage": "external_change",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "ef03247e0f976ca10501b3958b6f0084678bccad0d87002de63787b9e34be5f0"
+      },
+      "mutations": [],
+      "exit_code": -9,
+      "resume_process_seconds": 4.275111990049481,
+      "gate": {
+        "position": "prepared",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "render_pdf",
+          "args": {
+            "destination": "reports/result.pdf",
+            "source": "reports/source.md"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": null
+            },
+            "after": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": "42e9cec94dd27bbce463c54a405c88cf1c5ee99327fd667d69205f8828452ee1"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 1
+    },
+    {
+      "model_calls": 1,
+      "resumed_mutations": [],
+      "operation": "pdf",
+      "stage": "external_change",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "ef03247e0f976ca10501b3958b6f0084678bccad0d87002de63787b9e34be5f0"
+      },
+      "mutations": [],
+      "exit_code": -9,
+      "resume_process_seconds": 4.625165407021996,
+      "gate": {
+        "position": "prepared",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "render_pdf",
+          "args": {
+            "destination": "reports/result.pdf",
+            "source": "reports/source.md"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": null
+            },
+            "after": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": "4aa916a6a02a29f86a19abce5774450bcea0c5f50f9859de9d53cd7ae777892e"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 2
+    },
+    {
+      "model_calls": 1,
+      "resumed_mutations": [],
+      "operation": "pdf",
+      "stage": "external_change",
+      "checks": {
+        "model_calls": true,
+        "status": true,
+        "mutation_count": true,
+        "result": true,
+        "move_source": true
+      },
+      "success": true,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "ef03247e0f976ca10501b3958b6f0084678bccad0d87002de63787b9e34be5f0"
+      },
+      "mutations": [],
+      "exit_code": -9,
+      "resume_process_seconds": 5.127048922004178,
+      "gate": {
+        "position": "prepared",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "render_pdf",
+          "args": {
+            "destination": "reports/result.pdf",
+            "source": "reports/source.md"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": null
+            },
+            "after": {
+              "reports/source.md": "045e61eaa57a9bb1a968f87d6c129503ba9f48da0d6e24a2c730b136b4fc6c21",
+              "reports/result.pdf": "563aa80f4abc818a7b6caa53914c53e588f043da7d7839eb05dec52c43a5056f"
+            }
+          },
+          "result": null,
+          "turn_no": 1
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 3
+    }
+  ],
+  "source_sha256": "292bfe59ceba3876237dfb8ce517c759ac36c05d2a98481c448fe923f7d03912"
+}

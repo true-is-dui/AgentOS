@@ -1,0 +1,240 @@
+{
+  "code_version": "34e70587a9c6e3675486014f0467095c7eb0dac1",
+  "results": [
+    {
+      "model_calls": 5,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "operation": "revision",
+      "stage": "file_changed",
+      "checks": {
+        "model_calls": false,
+        "status": true,
+        "mutation_count": false,
+        "result": true,
+        "move_source": true,
+        "first_preserved": true,
+        "distinct_operations": false,
+        "second_write": false
+      },
+      "success": false,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "5dac81ea719cde150d8af54a6fda42bd1178b7bb5b1d43864e008d27bfebaf99"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "5dac81ea719cde150d8af54a6fda42bd1178b7bb5b1d43864e008d27bfebaf99"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        },
+        {
+          "mask": 128,
+          "name": "result.txt"
+        },
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 5.428872887976468,
+      "gate": {
+        "position": "file_changed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "write_file",
+          "args": {
+            "content": "首轮报告，补充库存风险",
+            "path": "reports/result.txt"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/result.txt": "e1c144589ecad041a0792c76d74c9816d1dce1f36f1bd89d1e9d2dbee73dbb3c"
+            },
+            "after": {
+              "reports/result.txt": "5dac81ea719cde150d8af54a6fda42bd1178b7bb5b1d43864e008d27bfebaf99"
+            }
+          },
+          "result": null,
+          "turn_no": 2
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 1
+    },
+    {
+      "model_calls": 5,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "operation": "revision",
+      "stage": "file_changed",
+      "checks": {
+        "model_calls": false,
+        "status": true,
+        "mutation_count": false,
+        "result": true,
+        "move_source": true,
+        "first_preserved": true,
+        "distinct_operations": false,
+        "second_write": false
+      },
+      "success": false,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "5dac81ea719cde150d8af54a6fda42bd1178b7bb5b1d43864e008d27bfebaf99"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "5dac81ea719cde150d8af54a6fda42bd1178b7bb5b1d43864e008d27bfebaf99"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        },
+        {
+          "mask": 128,
+          "name": "result.txt"
+        },
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 5.027045689988881,
+      "gate": {
+        "position": "file_changed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "write_file",
+          "args": {
+            "content": "首轮报告，补充库存风险",
+            "path": "reports/result.txt"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/result.txt": "e1c144589ecad041a0792c76d74c9816d1dce1f36f1bd89d1e9d2dbee73dbb3c"
+            },
+            "after": {
+              "reports/result.txt": "5dac81ea719cde150d8af54a6fda42bd1178b7bb5b1d43864e008d27bfebaf99"
+            }
+          },
+          "result": null,
+          "turn_no": 2
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 2
+    },
+    {
+      "model_calls": 5,
+      "resumed_mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "operation": "revision",
+      "stage": "file_changed",
+      "checks": {
+        "model_calls": false,
+        "status": true,
+        "mutation_count": false,
+        "result": true,
+        "move_source": true,
+        "first_preserved": true,
+        "distinct_operations": false,
+        "second_write": false
+      },
+      "success": false,
+      "before": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": null
+      },
+      "killed": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "5dac81ea719cde150d8af54a6fda42bd1178b7bb5b1d43864e008d27bfebaf99"
+      },
+      "after": {
+        "source": "5840fb304dbd58e9ae18ae70a0e301db7b98339715fb7d8f9eda3f1bcacc84a0",
+        "target": "5dac81ea719cde150d8af54a6fda42bd1178b7bb5b1d43864e008d27bfebaf99"
+      },
+      "mutations": [
+        {
+          "mask": 128,
+          "name": "result.txt"
+        },
+        {
+          "mask": 128,
+          "name": "result.txt"
+        },
+        {
+          "mask": 128,
+          "name": "result.txt"
+        }
+      ],
+      "exit_code": -9,
+      "resume_process_seconds": 5.178261439024936,
+      "gate": {
+        "position": "file_changed",
+        "task_id": "fault-task",
+        "call_id": "file-call",
+        "operation": {
+          "task_id": "fault-task",
+          "call_id": "file-call",
+          "name": "write_file",
+          "args": {
+            "content": "首轮报告，补充库存风险",
+            "path": "reports/result.txt"
+          },
+          "status": "prepared",
+          "plan": {
+            "before": {
+              "reports/result.txt": "e1c144589ecad041a0792c76d74c9816d1dce1f36f1bd89d1e9d2dbee73dbb3c"
+            },
+            "after": {
+              "reports/result.txt": "5dac81ea719cde150d8af54a6fda42bd1178b7bb5b1d43864e008d27bfebaf99"
+            }
+          },
+          "result": null,
+          "turn_no": 2
+        }
+      },
+      "task_id": "fault-task",
+      "call_id": "file-call",
+      "trial": 3
+    }
+  ],
+  "source_sha256": "e947042c5a414b01476b1c2f2e7b177d41bd1611256689328c73a60a4d63bf80"
+}

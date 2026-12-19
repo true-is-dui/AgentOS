@@ -1,0 +1,16 @@
+operation,stage,passed,attempts,duplicate_changes
+move,before_prepare,3,3,0
+move,prepared,3,3,0
+move,file_changed,3,3,0
+move,completed,3,3,0
+move,external_change,3,3,0
+write,before_prepare,3,3,0
+write,prepared,3,3,0
+write,file_changed,3,3,0
+write,completed,3,3,0
+write,external_change,3,3,0
+pdf,before_prepare,3,3,0
+pdf,prepared,3,3,0
+pdf,file_changed,3,3,0
+pdf,completed,3,3,0
+pdf,external_change,3,3,0
