@@ -61,7 +61,7 @@ def recovery(name):
 
 
 def figures(output):
-    from plot_evidence import configure_fonts, fault_chart, model_chart, paired_chart
+    from plot_evidence import configure_fonts, control_chart, fault_chart, model_chart, paired_chart
 
     configure_fonts()
     output.mkdir(exist_ok=True, parents=True)
@@ -69,6 +69,7 @@ def figures(output):
         paired_chart(ROOT / f"{name}.json", output, name.replace("/", "-"))
     model_chart([ROOT / f"{name}.json" for name in BATCHES[1:3]], output)
     fault_chart(ROOT / "recovery/single-turn.json", output)
+    control_chart(ROOT / "control", output)
 
 
 def main():

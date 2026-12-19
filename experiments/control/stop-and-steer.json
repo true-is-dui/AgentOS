@@ -1,0 +1,171 @@
+{
+  "code_version": "d2dabe80d16c1ee7ae4b05fb69f5541960dcc90f",
+  "source_sha256": "fe756cfdd993233566e92f0346ad8cba778a98805f3dbc30ede746b308daa6ca",
+  "fixture": "tests/test_runtime.py::test_stop_during_slow_tool_is_safe_and_steer_applies_after_resume",
+  "mode": "deterministic-model",
+  "detail": {
+    "events": [
+      {
+        "id": 1,
+        "task_id": "1911e10f-8422-4b3f-8bad-8bdd679fcedb",
+        "kind": "created",
+        "data": {
+          "goal": "明确需求：仅阅读，不清理"
+        },
+        "created_at": "2026-12-19T07:34:20.721408+00:00",
+        "turn_no": 1
+      },
+      {
+        "id": 2,
+        "task_id": "1911e10f-8422-4b3f-8bad-8bdd679fcedb",
+        "kind": "model_started",
+        "data": {},
+        "created_at": "2026-12-19T07:34:20.744851+00:00",
+        "turn_no": 1
+      },
+      {
+        "id": 3,
+        "task_id": "1911e10f-8422-4b3f-8bad-8bdd679fcedb",
+        "kind": "model_finished",
+        "data": {
+          "seconds": 0.001,
+          "response_model": null,
+          "content": "",
+          "tools": [
+            "slow_read"
+          ],
+          "usage": null
+        },
+        "created_at": "2026-12-19T07:34:20.746224+00:00",
+        "turn_no": 1
+      },
+      {
+        "id": 4,
+        "task_id": "1911e10f-8422-4b3f-8bad-8bdd679fcedb",
+        "kind": "tool_started",
+        "data": {
+          "name": "slow_read",
+          "call_id": "call-1",
+          "args": {}
+        },
+        "created_at": "2026-12-19T07:34:20.749040+00:00",
+        "turn_no": 1
+      },
+      {
+        "id": 5,
+        "task_id": "1911e10f-8422-4b3f-8bad-8bdd679fcedb",
+        "kind": "stop_requested",
+        "data": {},
+        "created_at": "2026-12-19T07:34:20.749343+00:00",
+        "turn_no": 1
+      },
+      {
+        "id": 6,
+        "task_id": "1911e10f-8422-4b3f-8bad-8bdd679fcedb",
+        "kind": "steer_received",
+        "data": {
+          "id": "51a400e5-1699-48e2-95ec-a281fd79419c",
+          "text": "保留归档"
+        },
+        "created_at": "2026-12-19T07:34:20.749397+00:00",
+        "turn_no": 1
+      },
+      {
+        "id": 7,
+        "task_id": "1911e10f-8422-4b3f-8bad-8bdd679fcedb",
+        "kind": "tool_finished",
+        "data": {
+          "name": "slow_read",
+          "call_id": "call-1",
+          "result": "# 校园设备借用系统\n目标：学生在线预约设备，管理员确认借还，避免库存超借。\n范围：设备目录、时间段预约、借还登记、逾期提醒。\n约束：课程原型，单校区；不接入支付。\n验收：同一设备同一时段不能重复借用；归还后恢复可借状态。\n"
+        },
+        "created_at": "2026-12-19T07:34:20.749664+00:00",
+        "turn_no": 1
+      },
+      {
+        "id": 8,
+        "task_id": "1911e10f-8422-4b3f-8bad-8bdd679fcedb",
+        "kind": "status",
+        "data": {
+          "status": "stopped",
+          "error": null
+        },
+        "created_at": "2026-12-19T07:34:20.752166+00:00",
+        "turn_no": 1
+      },
+      {
+        "id": 9,
+        "task_id": "1911e10f-8422-4b3f-8bad-8bdd679fcedb",
+        "kind": "status",
+        "data": {
+          "status": "running",
+          "error": null
+        },
+        "created_at": "2026-12-19T07:34:20.754330+00:00",
+        "turn_no": 1
+      },
+      {
+        "id": 10,
+        "task_id": "1911e10f-8422-4b3f-8bad-8bdd679fcedb",
+        "kind": "steer_applied",
+        "data": {
+          "id": "51a400e5-1699-48e2-95ec-a281fd79419c"
+        },
+        "created_at": "2026-12-19T07:34:20.755773+00:00",
+        "turn_no": 1
+      },
+      {
+        "id": 11,
+        "task_id": "1911e10f-8422-4b3f-8bad-8bdd679fcedb",
+        "kind": "model_started",
+        "data": {},
+        "created_at": "2026-12-19T07:34:20.757607+00:00",
+        "turn_no": 1
+      },
+      {
+        "id": 12,
+        "task_id": "1911e10f-8422-4b3f-8bad-8bdd679fcedb",
+        "kind": "model_finished",
+        "data": {
+          "seconds": 0.0,
+          "response_model": null,
+          "content": "完成",
+          "tools": [],
+          "usage": null
+        },
+        "created_at": "2026-12-19T07:34:20.757985+00:00",
+        "turn_no": 1
+      },
+      {
+        "id": 13,
+        "task_id": "1911e10f-8422-4b3f-8bad-8bdd679fcedb",
+        "kind": "status",
+        "data": {
+          "status": "completed",
+          "error": null
+        },
+        "created_at": "2026-12-19T07:34:20.760960+00:00",
+        "turn_no": 1
+      }
+    ],
+    "steers": [
+      {
+        "id": "51a400e5-1699-48e2-95ec-a281fd79419c",
+        "task_id": "1911e10f-8422-4b3f-8bad-8bdd679fcedb",
+        "text": "保留归档",
+        "received_at": "2026-12-19T07:34:20.749381+00:00",
+        "applied_at": "2026-12-19T07:34:20.755408+00:00",
+        "turn_no": 1
+      }
+    ]
+  },
+  "user_messages_by_call": [
+    [
+      "明确需求：仅阅读，不清理"
+    ],
+    [
+      "明确需求：仅阅读，不清理",
+      "追加要求：保留归档"
+    ]
+  ]
+}

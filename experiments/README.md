@@ -18,6 +18,12 @@
 
 ![GPT-4.1 mini 第二批与 GPT-5.5 的通过数、耗时及 Token](figures/model-comparison.svg)
 
+## 工具执行中的停止与追加
+
+[受控试验](control/stop-and-steer.json)在慢速读取开始后请求停止并追加“保留归档”，再放行读取。工具结束后任务暂停，继续后第二次模型输入中出现这条要求。可核对 `detail.events` 与 `user_messages_by_call`。测试主动控制等待时间，图中间隔仅用于说明事件顺序。
+
+![停止和追加事件顺序](figures/control-timeline.svg)
+
 ## 进程故障恢复
 
 使用受控模型和真实文件系统、SQLite、LangGraph。通过 SIGKILL 在指定位置终止进程，用 inotify 记录实际文件变更。
@@ -39,6 +45,6 @@ python3 scripts/summarize_archive.py
 uv run python scripts/summarize_archive.py --figures test-results/archive-figures
 ```
 
-- 每批按 `case`、`trial` 配对，`mode` 区分处理方式。`initial` 保留初判，外层 `checks` 和 `success` 为复核结果。五批共 90 次尝试，其中 6 次判定发生变化。12 月 2 日的单对预实验单列在验证记录中。
+- 每批按 `case`、`trial` 配对，`mode` 区分处理方式。`initial` 保留初判，外层 `checks` 和 `success` 为复核结果。五批共 90 次尝试，其中 6 次判定发生变化。部分产物可在[报告样例](../examples/reports/README.md)中核对。12 月 2 日的单对预实验单列在验证记录中。
 - 故障数据按 `operation`、`stage`、`trial` 定位。`mutations` 包含整个试验，`resumed_mutations` 仅包含重启后的变更。跨轮试验检查两轮写入总数。
 - `source_sha256` 对应原始结果文件的字节摘要。归档保留逐次测量、失败、检查项和代码版本，省略本机证据目录、接口标识、预算、重复汇总及 inotify 临时编号。原始数据库与测试目录留在本地。
