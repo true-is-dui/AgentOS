@@ -1,5 +1,7 @@
 # AgentOS
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
 [操作演示（39 秒）](examples/equipment-report.mp4?raw=true) · [技术报告](docs/report/AgentOS-技术报告.pdf) · [实验数据](experiments/README.md) · [示例会话](examples/README.md) · [本地运行](#启动)
 
 AgentOS 是一个交互式 Agent 运行时。用户可以在执行中追加要求，也可以暂停任务，稍后从原进度继续。遇到“清理无用文件”这类范围不明确的指令，Agent 会列出候选方案，请用户[确认清理范围](docs/images/cleanup-question.png)。用户也可以自行填写。
@@ -197,3 +199,9 @@ uv run python scripts/plot_evidence.py --comparison test-results/run/comparison.
 | [examples/](examples/) | 演示视频、会话记录和生成的报告 |
 | [experiments/](experiments/) | 逐次实验数据和统计图 |
 | [docs/](docs/) | 课程材料、设计文档、技术报告和验证记录 |
+
+## 许可证
+
+本项目采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)。第三方依赖沿用各自的许可证。
+
+我们誓死相信软工。Anthropic 请直接看[第二条](LICENSE#L23)。
