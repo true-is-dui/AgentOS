@@ -2,11 +2,11 @@
 
 [操作演示（39 秒）](examples/equipment-report.mp4?raw=true) · [技术报告](docs/report/AgentOS-技术报告.pdf) · [实验数据](experiments/README.md) · [示例会话](examples/README.md) · [本地运行](#启动)
 
-AgentOS 是一个交互式 Agent 运行时。用户可以在执行中追加要求，也可以暂停任务，稍后从原进度继续。遇到“清理无用文件”这类范围不明确的指令，Agent 通过 [AskUser](docs/presentation/assets/images/cleanup-question.png) 列出候选方案，等待用户选择或自行填写。
+AgentOS 是一个交互式 Agent 运行时。用户可以在执行中追加要求，也可以暂停任务，稍后从原进度继续。遇到“清理无用文件”这类范围不明确的指令，Agent 通过 [AskUser](docs/images/cleanup-question.png) 列出候选方案，等待用户选择或自行填写。
 
 演示视频回放了使用 DeepSeek Flash 整理校园设备借用系统资料的过程。Agent 先生成带来源引用的 Markdown 和 PDF 报告。用户追问依赖版本的出处，得到回答后再要求修订原稿。下图是第三轮的结果，报告末尾新增了“版本核对”一节。
 
-![第三轮修订完成后，操作台展示新增的版本核对章节和工作区中更新的两份报告](docs/presentation/assets/images/workspace.png)
+![第三轮修订完成后，操作台展示新增的版本核对章节和工作区中更新的两份报告](docs/images/workspace.png)
 
 [第一轮报告（6 页）](examples/reports/deepseek/turn-1.pdf) · [第三轮修订稿（7 页）](examples/reports/deepseek/turn-3.pdf) · [三轮会话记录](examples/conversations/deepseek-three-turns.json)
 
@@ -20,7 +20,7 @@ LangChain 驱动模型推理和工具调用，LangGraph 通过 SQLite 保存检�
 
 运行时在工具启动前检查到新指令，跳过了这次调用。下一次推理前，运行时把新指令加入上下文。模型确认日志仍可清理，再次请求移动。下图中的两次请求只产生了一次文件移动。
 
-![追加要求后，第一次移动 debug.log 的请求被跳过，第二次请求执行成功](docs/presentation/assets/images/move-history.png)
+![追加要求后，第一次移动 debug.log 的请求被跳过，第二次请求执行成功](docs/images/move-history.png)
 
 用户点击停止时，如果还在等待模型回复，运行时会取消本地等待。如果文件工具已经启动，运行时会等它返回并记录结果再暂停。每次模型决策最多执行一项文件修改。在[另一次清理任务](examples/conversations/deepseek-preserve-draft.json)中，用户要求保留草稿时，日志已经移走。继续执行后，草稿仍在原目录。
 
@@ -60,7 +60,7 @@ LangChain 驱动模型推理和工具调用，LangGraph 通过 SQLite 保存检�
 
 | 内容 | 资料 |
 | --- | --- |
-| 课程项目 | [选题报告](<docs/course/2026OS实验课大作业 誓死相信软工.pdf>) · [技术报告](docs/report/AgentOS-技术报告.pdf) · [网页汇报稿（PDF）](docs/presentation/AgentOS-期末汇报.pdf) · [离线放映说明](docs/presentation/presentation.md#课堂放映) |
+| 课程项目 | [选题报告](<docs/course/2026OS实验课大作业 誓死相信软工.pdf>) · [技术报告](docs/report/AgentOS-技术报告.pdf) |
 | 系统设计 | [需求规格](docs/srs.md) · [系统架构](docs/architecture.md) · [OpenAPI](docs/openapi.yaml) |
 | 复核与演示 | [验证计划](docs/verification-plan.md) · [验证记录](docs/validation.md) · [实验归档](experiments/README.md) · [报告样例](examples/reports/README.md) |
 
@@ -194,4 +194,4 @@ uv run python scripts/plot_evidence.py --comparison test-results/run/comparison.
 | [scripts/](scripts/) | 会话导入、故障注入、浏览器回归、模型对照和结果复核 |
 | [examples/](examples/) | 演示视频、会话记录和生成的报告 |
 | [experiments/](experiments/) | 逐次实验数据和统计图 |
-| [docs/](docs/) | 课程材料、设计文档、技术报告、汇报网页和验证记录 |
+| [docs/](docs/) | 课程材料、设计文档、技术报告和验证记录 |
