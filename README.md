@@ -2,7 +2,7 @@
 
 [操作演示（39 秒）](examples/equipment-report.mp4?raw=true) · [技术报告](docs/report/AgentOS-技术报告.pdf) · [实验数据](experiments/README.md) · [示例会话](examples/README.md) · [本地运行](#启动)
 
-AgentOS 是一个交互式 Agent 运行时。用户可以在执行中追加要求，也可以暂停任务，稍后从原进度继续。遇到“清理无用文件”这类范围不明确的指令，Agent 通过 [AskUser](docs/images/cleanup-question.png) 列出候选方案，等待用户选择或自行填写。
+AgentOS 是一个交互式 Agent 运行时。用户可以在执行中追加要求，也可以暂停任务，稍后从原进度继续。遇到“清理无用文件”这类范围不明确的指令，Agent 会列出候选方案，请用户[确认清理范围](docs/images/cleanup-question.png)。用户也可以自行填写。
 
 演示视频回放了使用 DeepSeek Flash 整理校园设备借用系统资料的过程。Agent 先生成带来源引用的 Markdown 和 PDF 报告。用户追问依赖版本的出处，得到回答后再要求修订原稿。下图是第三轮的结果，报告末尾新增了“版本核对”一节。
 
@@ -22,11 +22,13 @@ LangChain 驱动模型推理和工具调用，LangGraph 通过 SQLite 保存检�
 
 ![追加要求后，第一次移动 debug.log 的请求被跳过，第二次请求执行成功](docs/images/move-history.png)
 
-用户点击停止时，如果还在等待模型回复，运行时会取消本地等待。如果文件工具已经启动，运行时会等它返回并记录结果再暂停。每次模型决策最多执行一项文件修改。在[另一次清理任务](examples/conversations/deepseek-preserve-draft.json)中，用户要求保留草稿时，日志已经移走。继续执行后，草稿仍在原目录。
+用户点击停止时，如果还在等待模型回复，运行时会取消本地等待。如果文件工具已经启动，运行时会等它返回并记录结果再暂停。在[另一次清理任务](examples/conversations/deepseek-preserve-draft.json)中，用户要求保留草稿时，日志已经移走。继续执行后，草稿仍在原目录。
+
+每次模型决策最多执行一项文件修改。
 
 ### 进程重启后的文件核对
 
-一次故障试验中，进程在报告写完、操作结果尚未登记时退出。检查点里还没有这次写入决策，重启后模型用新的调用编号把相同内容又写了一遍。
+异步保存检查点时，进程在报告写完、操作结果尚未登记时退出。检查点里还没有这次写入决策，重启后模型用新的调用编号把相同内容又写了一遍。
 
 运行时在写文件前同步保存决策和调用编号。重启后，文件工具按会话、轮次和调用编号查找操作记录，核对文件路径与内容指纹。文件未变时补做，已符合预期时复用结果，检测到外部修改时保留文件并报告冲突。
 
@@ -146,7 +148,7 @@ uv run pytest -q
 <details>
 <summary>进程故障注入、浏览器回归和图表生成</summary>
 
-故障脚本使用独立进程和真实文件系统。浏览器回归使用预设模型响应，首次运行前安装 Chromium。重复实验时请为每批指定新的输出目录。
+故障脚本使用独立进程和真实文件系统。浏览器回归使用预设模型响应，首次运行前安装 Chromium。绘图需要 `fontconfig` 提供的 `fc-match`。重复实验时请为每批指定新的输出目录。
 
 ```bash
 AGENTOS_EVIDENCE_DIR=test-results/control uv run pytest -q tests/test_runtime.py
@@ -171,7 +173,7 @@ AGENTOS_PROVIDER=openai AGENTOS_OPENAI_MODEL=gpt-4.1-mini EXPERIMENT_DATA_DIR=te
 uv run uvicorn scripts.experiment_budget:create_live_app --factory --host 127.0.0.1 --port 8031
 ```
 
-在另一个终端执行演示、对照实验和绘图。对照脚本使用独立工作区，若有任务未通过会返回非零退出码，结果仍会保留。
+在另一个终端执行演示、对照实验和绘图。核对 PDF 正文需要 `poppler-utils` 提供的 `pdftotext`。对照脚本使用独立工作区，若有任务未通过会返回非零退出码，结果仍会保留。
 
 ```bash
 uv run playwright install chromium
