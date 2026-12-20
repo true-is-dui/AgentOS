@@ -1,98 +1,177 @@
 # AgentOS
 
-[技术报告](docs/report/AgentOS-技术报告.pdf) · [汇报 PPT](docs/presentation/AgentOS-期末汇报.pdf) · [实验数据](experiments/README.md) · [演示会话](examples/README.md)
+[操作演示（39 秒）](examples/equipment-report.mp4?raw=true) · [技术报告](docs/report/AgentOS-技术报告.pdf) · [实验数据](experiments/README.md) · [示例会话](examples/README.md) · [本地运行](#启动)
 
-基于 LangGraph 的交互式 Agent 运行管理原型。以[选题报告《2026OS实验课大作业 誓死相信软工》](<docs/course/2026OS实验课大作业 誓死相信软工.pdf>)为需求依据，支持资料检索与整理、Stop/Continue、运行中追加要求（Steer）、主动澄清（AskUser），以及 Markdown/PDF 报告生成。
+AgentOS 是一个交互式 Agent 运行时。用户可以在执行中追加要求，也可以暂停任务，稍后从原进度继续。遇到“清理无用文件”这类范围不明确的指令，Agent 通过 [AskUser](docs/presentation/assets/images/cleanup-question.png) 列出候选方案，等待用户选择或自行填写。
 
-在本地用浏览器打开[汇报网页](docs/presentation/index.html)。带到教室放映时，可按[打包说明](docs/presentation/presentation.md#课堂放映)生成单个离线 HTML 文件。按 `F` 全屏，按 `N` 查看讲稿。
+演示视频回放了使用 DeepSeek Flash 整理校园设备借用系统资料的过程。Agent 先生成带来源引用的 Markdown 和 PDF 报告。用户追问依赖版本的出处，得到回答后再要求修订原稿。下图是第三轮的结果，报告末尾新增了“版本核对”一节。
+
+![第三轮修订完成后，操作台展示新增的版本核对章节和工作区中更新的两份报告](docs/presentation/assets/images/workspace.png)
+
+[第一轮报告（6 页）](examples/reports/deepseek/turn-1.pdf) · [第三轮修订稿（7 页）](examples/reports/deepseek/turn-3.pdf) · [三轮会话记录](examples/conversations/deepseek-three-turns.json)
+
+## 执行控制与故障恢复
+
+LangChain 驱动模型推理和工具调用，LangGraph 通过 SQLite 保存检查点。项目在这个循环中增加了两处指令检查，并为会话工作区内的文件修改单独记录执行结果。
+
+### 执行中追加要求
+
+第一轮中，用户同意清理临时文件，又在模型推理时追加了保留归档、补充依赖分析的要求。模型此时还没读到新指令，仍按原计划请求移动日志。
+
+运行时在工具启动前检查到新指令，跳过了这次调用。下一次推理前，运行时把新指令加入上下文。模型确认日志仍可清理，再次请求移动。下图中的两次请求只产生了一次文件移动。
+
+![追加要求后，第一次移动 debug.log 的请求被跳过，第二次请求执行成功](docs/presentation/assets/images/move-history.png)
+
+用户点击停止时，如果还在等待模型回复，运行时会取消本地等待。如果文件工具已经启动，运行时会等它返回并记录结果再暂停。每次模型决策最多执行一项文件修改。在[另一次清理任务](examples/conversations/deepseek-preserve-draft.json)中，用户要求保留草稿时，日志已经移走。继续执行后，草稿仍在原目录。
+
+### 进程重启后的文件核对
+
+一次故障试验中，进程在报告写完、操作结果尚未登记时退出。检查点里还没有这次写入决策，重启后模型用新的调用编号把相同内容又写了一遍。
+
+运行时在写文件前同步保存决策和调用编号。重启后，文件工具按会话、轮次和调用编号查找操作记录，核对文件路径与内容指纹。文件未变时补做，已符合预期时复用结果，检测到外部修改时保留文件并报告冲突。
+
+## 实验结果
+
+### 重新提交与保留状态继续
+
+在日志移走后改变任务要求，两组都保留已修改的工作区。重新提交组在新会话里重发目标和新要求，继续组沿用原对话和工具结果。每批比较补充依赖分析、保留草稿和替换报告章节三种任务，每种各 3 对。
+
+以下是 [DeepSeek Flash 同步检查点实验](experiments/deepseek/sync.json)的 9 对结果。验收同时检查报告正文和文件状态。例如，用户要求保留草稿时，草稿应留在原处且内容不变，回收目录中应能找到日志，不能出现草稿。
+
+| 指标 | 重新提交 | 保留状态继续 |
+| --- | ---: | ---: |
+| 通过验收 | 9 / 9 | 9 / 9 |
+| 模型调用次数 | 65 | 54 |
+| 重复读取次数 | 10 | 0 |
+| 再次请求移动同一份日志 | 9 | 0 |
+| 实际重复移动次数 | 0 | 0 |
+| Token 总量 | 157,909 | 139,413 |
+
+这一批中，继续组的 Token 总量减少 **11.7%**，9 对中有 8 对在干预后更快完成。[五批实验](experiments/README.md)共 45 对，包含 GPT-4.1 mini、GPT-5.5 和 DeepSeek Flash 的逐次数据、失败记录与[验收方法](docs/verification-plan.md)。
+
+### 文件恢复试验
+
+测试脚本在指定位置强制终止任务进程，用独立进程记录文件实际变更次数。即使两次写入的正文完全相同，也能发现重复写入。
+
+- [两轮报告修订试验](experiments/README.md#进程故障恢复)中，初稿和修订稿应各写一次。异步保存检查点时，3 次试验都出现了第三次写入。改为同步保存后，3 次复测都只写了两次。
+- [单轮故障试验](experiments/recovery/single-turn.json)覆盖文件移动、文本覆盖和 PDF 生成。45 次试验中，18 次在重启后补做，18 次跳过已完成的修改，9 次检测到冲突并保留外部修改。
+
+## 项目文档
+
+| 内容 | 资料 |
+| --- | --- |
+| 课程项目 | [选题报告](<docs/course/2026OS实验课大作业 誓死相信软工.pdf>) · [技术报告](docs/report/AgentOS-技术报告.pdf) · [网页汇报稿（PDF）](docs/presentation/AgentOS-期末汇报.pdf) · [离线放映说明](docs/presentation/presentation.md#课堂放映) |
+| 系统设计 | [需求规格](docs/srs.md) · [系统架构](docs/architecture.md) · [OpenAPI](docs/openapi.yaml) |
+| 复核与演示 | [验证计划](docs/verification-plan.md) · [验证记录](docs/validation.md) · [实验归档](experiments/README.md) · [报告样例](examples/reports/README.md) |
 
 ## 启动
 
-环境：Linux 或 WSL、Python 3.13、[uv](https://docs.astral.sh/uv/)、Node.js（用于构建前端）、ripgrep，以及 WeasyPrint 所需的 Pango、HarfBuzz 和中文字体。Ubuntu 可安装：
+示例环境为 Linux 或 WSL、Python 3.13、[uv](https://docs.astral.sh/uv/) 和 Node.js 24。以下命令从仓库根目录执行。Ubuntu 上先安装检索工具、PDF 排版依赖和中文字体，再构建操作台。
 
 ```bash
 sudo apt-get install ripgrep libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-noto-cjk
 uv sync --frozen
-cp -n .env.example .env
+npm --prefix frontend ci
+npm --prefix frontend run build
 ```
+
+### 浏览已有会话
+
+无需模型密钥。将 [11 条示例会话](examples/README.md)导入独立目录，再启动服务。导入只需执行一次，目标目录必须为空或尚未创建。
+
+```bash
+uv run python scripts/import_examples.py --data-dir data/examples
+AGENTOS_DATA_DIR=data/examples uv run uvicorn agentos.api:app --host 127.0.0.1 --port 8000
+```
+
+打开[操作台](http://127.0.0.1:8000)，选择“设备借用报告 · 三轮修订”，或按 `Ctrl+K` 搜索“版本核对”。可以查看每轮的对话、工具记录和文件，下载最新报告。再次浏览时只运行第二条命令。
 
 ### 选择供应商和模型
 
-编辑本地 `.env` 后重启服务。下例默认使用 OpenAI，按需填写各自的密钥。切换默认供应商只需修改 `AGENTOS_PROVIDER` 为 `openai` 或 `deepseek`。原有三个 DeepSeek 配置项继续有效，省略供应商时默认 DeepSeek。
-
-```dotenv
-AGENTOS_PROVIDER=openai
-AGENTOS_OPENAI_API_KEY=
-AGENTOS_OPENAI_MODEL=gpt-4.1-mini
-AGENTOS_OPENAI_BASE_URL=https://api.openai.com/v1
-AGENTOS_API_KEY=
-AGENTOS_MODEL=deepseek-flash
-AGENTOS_BASE_URL=https://api.deepseek.com
-AGENTOS_EXTRA_MODELS=[]
-```
-
-- 在“新建会话”中选择已配置密钥的供应商和模型。可以自行输入目标，也可以选用示例并编辑。点击输入框右下角的发送箭头或按 Enter 提交任务。可在 `AGENTOS_EXTRA_MODELS` 填写 JSON 数组，例如 `[{"provider":"openai","model":"gpt-5.5"}]`，同一供应商共用地址和密钥。模型须支持 Chat Completions、流式输出及工具调用。
-- API 客户端可从 `GET /api/config` 的 `choices` 选择一项，作为 `POST /api/tasks` 请求中的 `selection`，与 `goal` 一起提交。省略时采用服务端默认值。
-- 任务详情显示绑定的供应商和请求模型。后续轮次、继续、回答和重试沿用原配置。更换主模型后，可将旧名称放入附加列表。若地址改变或密钥缺失，恢复原地址或配置有效密钥后重启。旧库未记录模型的任务可查看，需新建会话重新执行。
-- 可用同名环境变量覆盖配置。`.env`、数据库、任务工作区、前端构建产物和测试输出均被 Git 忽略。
-
-### 导入示例会话（可选）
-
-首次启动服务前运行 `uv run python scripts/import_examples.py`，可在侧栏查看 11 条真实会话。导入和浏览无需密钥。已有会话时请按[独立目录导入说明](examples/README.md#导入)操作。仅需复核实验数字时，运行 `python3 scripts/summarize_archive.py`。
-
-### 构建和运行
-
-首次启动或修改前端界面后，先在 `frontend/` 构建静态资源至 `src/agentos/static/`，再启动后端服务（开发调试也可运行 `npm run dev` 并代理 `/api` 至 8000 端口）：
+新建任务、追问或继续执行会发起模型请求。先停止正在运行的服务，复制配置模板，在本地 `.env` 中填写所用供应商的密钥。
 
 ```bash
-cd frontend
-npm install
-npm run build
-cd ..
+cp -n .env.example .env
+```
+
+| 供应商 | `AGENTOS_PROVIDER` | 密钥变量 | 模型变量及默认值 |
+| --- | --- | --- | --- |
+| DeepSeek（默认） | `deepseek` | `AGENTOS_API_KEY` | `AGENTOS_MODEL=deepseek-flash` |
+| OpenAI | `openai` | `AGENTOS_OPENAI_API_KEY` | `AGENTOS_OPENAI_MODEL=gpt-4.1-mini` |
+
+```bash
 uv run uvicorn agentos.api:app --host 127.0.0.1 --port 8000
 ```
 
-打开 [运行操作台](http://127.0.0.1:8000)，接口定义见 [FastAPI 文档](http://127.0.0.1:8000/docs)。应用面向本机单用户使用，使用一个服务进程；同一数据目录的第二个进程会被独占锁拒绝。
+默认数据目录为 `data/`。要继续导入的会话，使用上面的 `AGENTOS_DATA_DIR=data/examples` 启动命令，并配置原会话使用的供应商、模型和接口地址。运行服务使用单进程，同一数据目录只能由一个进程打开。
+
+<details>
+<summary>附加模型、接口地址与前端开发</summary>
+
+- [配置模板](.env.example)列出了两家供应商的默认地址。环境变量优先于 `.env`，修改后重启服务。
+- `AGENTOS_EXTRA_MODELS` 接受 JSON 数组，如 `[{"provider":"openai","model":"gpt-5.5"}]`。同一供应商共用接口地址和密钥，模型需支持 Chat Completions、流式输出和工具调用。
+- “新建会话”可以选择已配置的模型。调用 `POST /api/tasks` 时，用 `goal` 指定任务目标，`selection` 可取自 `GET /api/config` 返回的 `choices`。省略 `selection` 时采用默认模型。接口示例见[本地 API 文档](http://127.0.0.1:8000/docs)。运行 `uv run python scripts/export_openapi.py` 可更新仓库中的接口定义。
+- 继续、回答、重试和后续轮次沿用会话原有配置。切换主模型后，可将旧名称加入附加列表。缺少模型绑定记录的旧会话只能查看。
+- 前端源码位于 `frontend/`，构建结果写入 `src/agentos/static/`。开发时可另开终端执行 `npm --prefix frontend run dev`，由 Vite 将 `/api` 请求转发到本机 8000 端口。
+
+</details>
 
 ## 完整演示
 
-1. 点击“新建会话”，选择“整理并生成报告”示例，检查输入框右下角的模型，点击发送箭头。系统为任务复制一份固定的演示资料。
-2. Agent 询问清理范围时，选择或输入：仅处理 `tmp/` 下的 `.log` 和 `.tmp` 文件，移入 `.trash/`。
-3. 运行中追加：保留 `archive/` 归档目录，报告新增依赖分析。
-4. 点击输入框右下角的停止键。状态由“正在停止”变为“已停止”后，可刷新页面，再点击“继续运行”。
-5. 在会话末尾预览或下载 Markdown 和 PDF。追加要求下方显示接收与生效时间。点击右上角“工作区”，在“文件”中检查归档和清理结果，在“运行记录”中查看文件操作和事件。
-6. 完成后在底部直接追问“报告中选用 FastAPI 的依据是什么？”，再发送“把这段依据补进原报告，同步更新 PDF”。每次发送开启下一轮，沿用原对话、模型和工作区。运行记录可以按轮次筛选，文件预览和下载始终读取最新版本。
+每个新会话使用一份独立的[演示资料](src/agentos/demo.py)。在[操作台](http://127.0.0.1:8000)中可按以下步骤尝试视频里的任务。
 
-Stop 取消本地模型等待，已经开始的文件操作允许完成。Continue 从完整检查点恢复，重新请求尚未完成的模型响应。每次模型决策最多执行一项文件修改。Steer 在后续模型决策前生效，已开始的文件操作不会被撤销。清理通过移动至 `.trash/` 实现。
-
-拖动左侧栏右边缘可调节宽度，浏览器会记住设置。双击边缘恢复默认宽度。点击侧栏顶部的放大镜或按 Ctrl / ⌘ + K 可搜索任务目标、模型或状态，按 Esc 退出搜索。在会话输入框中，Enter 发送，Shift + Enter 换行。
-
-鼠标悬停在会话上，点击右侧的删除图标并确认，会永久删除该会话的全部轮次、运行记录、检查点和工作区文件。正在执行的会话需先停止。
-
-每个新会话都有独立的演示目录。运行资料位于 `data/workspaces/<task-id>/`。本原型的输入是固定演示资料副本，可在 `src/agentos/demo.py` 维护该资料集。
+1. 选择“新建会话”中的“整理并生成报告”，确认模型后发送。
+2. Agent 询问清理范围时，选择候选项或自行填写“仅将 `tmp/` 下的 `.log` 和 `.tmp` 文件移入 `.trash/`，保留其他文件”。
+3. 在任务执行中追加“保留归档目录，报告新增前后端依赖分析，引用两份清单及版本”。操作台会显示要求的接收和生效时间。
+4. 点击停止，等待状态变为“已停止”。刷新后点击“继续运行”，在“工作区”中核对文件和运行记录。
+5. 报告完成后，先追问“报告里的依赖版本分别来自哪些文件？只回答，先别改文件”，再要求“把版本依据补进原报告，同步更新 PDF”。对照两轮记录，检查哪一轮修改了文件。
 
 ## 验证
 
-默认验证不调用外部模型：
+只复核仓库中的实验结果时，使用 Python 标准库即可，无需启动服务或调用模型。
+
+```bash
+python3 scripts/summarize_archive.py
+```
+
+### 本地测试
+
+当前版本通过 74 项自动化测试，覆盖运行控制、多轮会话、文件恢复、API、示例导入和实验判定。下列检查均不调用外部模型。
 
 ```bash
 uv run ruff check .
 uv run pytest -q
+```
+
+<details>
+<summary>进程故障注入、浏览器回归和图表生成</summary>
+
+故障脚本使用独立进程和真实文件系统。浏览器回归使用预设模型响应，首次运行前安装 Chromium。重复实验时请为每批指定新的输出目录。
+
+```bash
+AGENTOS_EVIDENCE_DIR=test-results/control uv run pytest -q tests/test_runtime.py
 uv run python scripts/fault_injection.py --repeats 3 --output test-results/fault-injection
+uv run python scripts/fault_injection.py --revision --repeats 3 --output test-results/turn-recovery
+uv run playwright install chromium
 uv run python scripts/browser_regression.py --output test-results/browser-regression
 uv run python scripts/plot_evidence.py
 ```
 
-故障实验会强制终止独立测试子进程并使用原检查点恢复，保留 SQLite、文件指纹和进程外文件变化记录。浏览器回归自行启动独立服务，使用确定性流式模型，验证 SSE 重连、会话切换、多轮追问与报告改写、控制操作及桌面/窄屏预览。重复执行时使用新的输出目录。
+</details>
 
-真实模型实验单独执行。先确认所选项目的额度。以下示例使用 GPT-4.1-mini，仅记录返回用量。实验服务只开放默认模型，每个执行轮次最多 24 次已返回调用，关闭隐式重试。先在独立终端启动实验服务。
+<details>
+<summary>真实模型演示与配对实验（产生 API 费用）</summary>
+
+以下示例使用 GPT-4.1 mini。先配置 OpenAI 密钥，为本批实验选择新的输出目录。演示服务每轮最多接收 24 次模型响应，关闭隐式重试。DeepSeek Flash 和 GPT-5.5 的实验还需配置预算和共享用量记录，命令见[验证计划](docs/verification-plan.md#执行命令与原始证据)。
+
+在第一个终端启动实验服务。
 
 ```bash
 AGENTOS_PROVIDER=openai AGENTOS_OPENAI_MODEL=gpt-4.1-mini EXPERIMENT_DATA_DIR=test-results/run/live \
 uv run uvicorn scripts.experiment_budget:create_live_app --factory --host 127.0.0.1 --port 8031
 ```
 
-另开终端执行。每批使用新目录，避免覆盖原始证据。
+在另一个终端执行演示、对照实验和绘图。对照脚本使用独立工作区，若有任务未通过会返回非零退出码，结果仍会保留。
 
 ```bash
 uv run playwright install chromium
@@ -103,36 +182,16 @@ uv run python scripts/compare.py --trials 3 --output test-results/run/comparison
 uv run python scripts/plot_evidence.py --comparison test-results/run/comparison.json --output test-results/run/figures
 ```
 
-HTTP 演示在移动文件后停止并继续。浏览器脚本验证澄清、刷新、SSE 增量、报告预览、下载和窄屏布局。对照脚本自行建立独立工作区，每次运行后保存结果。若有未通过项，整批结束后返回非零退出码，仍可从结果文件生成图表。
-
-官方 GPT-5.5 实验需在服务和对照脚本中指定同一美元预算与账本。官方 DeepSeek Flash 的实验预算需另行批准，参数及复核方法见[验证计划](docs/verification-plan.md)。GPT-5.5 实验中两组各通过 9/9，继续组在 7 对中干预后耗时更短，中位差为 −8.558 秒。GPT-4.1-mini 的两批记录单独保留。
-
-验证结果与截图写入 `test-results/`。实际测量结果及覆盖范围见 [验证记录](docs/validation.md)。
+</details>
 
 ## 目录与职责
 
-```text
-frontend/         Vue 3 + TypeScript + Element Plus 前端源码
-src/agentos/
-  api.py          FastAPI 接口与应用生命周期
-  runtime.py      LangChain 中间件与运行控制
-  store.py        会话、轮次、事件、要求和操作记录
-  workspace.py    工作区隔离与文件副作用恢复
-  tools.py        文件、检索、报告和澄清工具
-  demo.py         固定演示资料
-  static/         构建输出的 Web 操作台静态资源
-tests/            真实 LangGraph/SQLite 的确定性测试
-experiments/      正式配对数据、故障试验与统计图
-examples/         可导入会话和报告样例
-scripts/          进程故障、浏览器回归、真实模型对照与证据图表
-docs/             需求、架构、API、验证计划与记录
-  course/         原始选题报告
-  report/         技术报告及 HTML 源文件
-  presentation/   汇报网页源码与素材、投影备用 PDF 和汇报提纲
-```
-
-[需求规格](docs/srs.md)定义验收行为；[架构与调研](docs/architecture.md)解释框架复用、职责边界和恢复语义。完整数据库结构由存储模块和 LangGraph checkpointer 管理，具体 API 由 FastAPI 自动生成。
-
-[验证计划](docs/verification-plan.md)列出控制冲突、文件恢复与真实任务对照的验收方法。[验证记录](docs/validation.md)汇总测试结果和覆盖范围。[汇报提纲](docs/presentation/presentation.md)列出八分钟汇报安排和答疑材料。
-
-运行 `uv run python scripts/export_openapi.py` 可更新 [OpenAPI 文件](docs/openapi.yaml)。
+| 目录 | 内容 |
+| --- | --- |
+| [src/agentos/](src/agentos/) | FastAPI 接口、[运行控制](src/agentos/runtime.py)、[任务与事件存储](src/agentos/store.py)、[文件恢复](src/agentos/workspace.py)和[工具实现](src/agentos/tools.py) |
+| [frontend/](frontend/) | Vue 3、TypeScript 和 Element Plus 操作台 |
+| [tests/](tests/) | 自动化测试 |
+| [scripts/](scripts/) | 会话导入、故障注入、浏览器回归、模型对照和结果复核 |
+| [examples/](examples/) | 演示视频、会话记录和生成的报告 |
+| [experiments/](experiments/) | 逐次实验数据和统计图 |
+| [docs/](docs/) | 课程材料、设计文档、技术报告、汇报网页和验证记录 |
